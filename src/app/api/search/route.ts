@@ -17,20 +17,27 @@ export async function GET(req: Request) {
 
   try {
     // 1. Gather papers across parallel academic APIs
-    const rawPapers = await searchAcademicPapers(query);
+    const { papers: rawPapers, googleScholarUrl, sourcesQueried } = await searchAcademicPapers(query);
 
-    // 2. Segregate papers into sub-approach buckets
+    // 2. Segregate papers into dynamic sub-approach buckets
     const { buckets, categorizedPapers } = segregatePapers(query, rawPapers);
 
-    // 3. Check for logged in user to record search history
+    // 3. Save to user search history if authenticated
     try {
       const user = await getCurrentUser();
       if (user) {
         const bucketTitles = buckets.map((b) => b.title);
-        recordSearchHistory(crypto.randomUUID(), user.id, query.trim(), categorizedPapers.length, bucketTitles);
+        recordSearchHistory(
+          crypto.randomUUID(),
+          user.id,
+          "paper",
+          query.trim(),
+          categorizedPapers.length,
+          bucketTitles
+        );
       }
     } catch {
-      // Non-fatal if session check fails
+      // non-fatal
     }
 
     const tookMs = Date.now() - startTime;
@@ -39,7 +46,9 @@ export async function GET(req: Request) {
       totalCount: categorizedPapers.length,
       buckets,
       papers: categorizedPapers,
-      sourcesQueried: ["OpenAlex", "arXiv", "Semantic Scholar", "Crossref"],
+      sourcesQueried,
+      googleScholarUrl,
+      webResourcesCount: categorizedPapers.filter((p) => p.sources.includes("Web Discovery")).length,
       tookMs,
     };
 

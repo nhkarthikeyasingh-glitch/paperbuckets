@@ -1,0 +1,256 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                 String               @id @default(uuid())
+  email              String               @unique
+  passwordHash       String               @map("password_hash")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  sessions           Session[]
+  savedPapers        SavedPaper[]
+  savedDatasets      SavedDataset[]
+  searchHistories    SearchHistory[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model VerificationOTP {
+  id        String   @id @default(uuid())
+  email     String
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email])
+  @@map("verification_otps")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@map("password_reset_tokens")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("sessions")
+}
+
+model ResearchSearch {
+  id           String   @id @default(uuid())
+  query        String
+  totalFound   Int      @default(0) @map("total_found")
+  uniqueCount  Int      @default(0) @map("unique_count")
+  bucketsCount Int      @default(0) @map("buckets_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([query])
+  @@map("research_searches")
+}
+
+model ResearchPaper {
+  id             String                 @id @default(uuid())
+  paperId        String                 @unique @map("paper_id")
+  title          String
+  authors        String
+  year           Int
+  venue          String?
+  doi            String?                @unique
+  url            String
+  pdfUrl         String?                @map("pdf_url")
+  abstract       String
+  citationCount  Int                    @default(0) @map("citation_count")
+  openAccess     Boolean                @default(false) @map("open_access")
+  sources        String                 // JSON array
+  categories     PaperCategory[]
+  savedBy        SavedPaper[]
+  summary        PaperSummary?
+  pageCache      PaperPageCache?
+  datasetLinks   PaperDatasetRelation[]
+  createdAt      DateTime               @default(now()) @map("created_at")
+
+  @@index([title])
+  @@index([doi])
+  @@map("research_papers")
+}
+
+model ResearchCategory {
+  id          String          @id @default(uuid())
+  slug        String          @unique
+  title       String
+  description String?
+  color       String?
+  icon        String?
+  papers      PaperCategory[]
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  @@map("research_categories")
+}
+
+model PaperCategory {
+  id         String           @id @default(uuid())
+  paperId    String           @map("paper_id")
+  categoryId String           @map("category_id")
+  paper      ResearchPaper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  category   ResearchCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, categoryId])
+  @@map("paper_categories")
+}
+
+model SavedPaper {
+  id        String        @id @default(uuid())
+  userId    String        @map("user_id")
+  paperId   String        @map("paper_id")
+  userNotes String?       @map("user_notes")
+  category  String?
+  createdAt DateTime      @default(now()) @map("created_at")
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paper     ResearchPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, paperId])
+  @@map("saved_papers")
+}
+
+model Dataset {
+  id           String                 @id @default(uuid())
+  datasetId    String                 @unique @map("dataset_id")
+  name         String
+  description  String
+  source       String                 // Kaggle, HuggingFace, OpenML, Zenodo, UCI
+  creator      String?
+  samplesCount String?                @map("samples_count")
+  featuresCount String?               @map("features_count")
+  fileFormats  String?                @map("file_formats")
+  dataType     String?                @map("data_type")
+  mlTask       String?                @map("ml_task")
+  classes      String?
+  license      String?
+  size         String?
+  url          String
+  downloadUrl  String?                @map("download_url")
+  savedBy      SavedDataset[]
+  paperLinks   PaperDatasetRelation[]
+  createdAt    DateTime               @default(now()) @map("created_at")
+
+  @@index([name])
+  @@index([mlTask])
+  @@map("datasets")
+}
+
+model SavedDataset {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  datasetId String   @map("dataset_id")
+  userNotes String?  @map("user_notes")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataset   Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, datasetId])
+  @@map("saved_datasets")
+}
+
+model PaperDatasetRelation {
+  id         String        @id @default(uuid())
+  paperId    String        @map("paper_id")
+  datasetId  String        @map("dataset_id")
+  confidence Float         @default(1.0)
+  evidence   String?
+  createdAt  DateTime      @default(now()) @map("created_at")
+  paper      ResearchPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  dataset    Dataset       @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, datasetId])
+  @@map("paper_dataset_relations")
+}
+
+model SearchHistory {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  searchType  String   @default("paper") @map("search_type") // "paper" or "dataset"
+  query       String
+  resultCount Int      @default(0) @map("result_count")
+  categories  String   // JSON array
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, searchType])
+  @@map("search_histories")
+}
+
+model PaperSummary {
+  id              String        @id @default(uuid())
+  paperId         String        @unique @map("paper_id")
+  sourceType      String        @default("abstract") @map("source_type") // "abstract", "full_text", "extracted"
+  background      String?
+  problem         String
+  objectives      String?
+  existingMethods String?       @map("existing_methods")
+  methodology     String
+  architecture    String?
+  tools           String?
+  datasetSetup    String?       @map("dataset_setup")
+  findings        String
+  comparison      String?
+  advantages      String?
+  limitations     String?
+  futureScope     String?       @map("future_scope")
+  takeaway        String
+  fullExplanation String?       @map("full_explanation") // Comprehensive 14-section JSON or markdown
+  cached          Boolean       @default(true)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  paper           ResearchPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@map("paper_summaries")
+}
+
+model PaperPageCache {
+  id          String        @id @default(uuid())
+  paperId     String        @unique @map("paper_id")
+  url         String
+  statusCode  Int           @map("status_code")
+  accessible  Boolean
+  pageTitle   String?       @map("page_title")
+  metaDesc    String?       @map("meta_desc")
+  detectedPdf String?       @map("detected_pdf")
+  serverType  String?       @map("server_type")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  paper       ResearchPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@map("paper_page_caches")
+}
+
+model ResearchSourceStatus {
+  id         String   @id @default(uuid())
+  sourceName String   @unique @map("source_name")
+  isOnline   Boolean  @default(true) @map("is_online")
+  latencyMs  Int      @default(0) @map("latency_ms")
+  lastCheck  DateTime @default(now()) @map("last_check")
+
+  @@map("research_source_statuses")
+}

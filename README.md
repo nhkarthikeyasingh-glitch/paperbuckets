@@ -1,203 +1,192 @@
-# PaperBuckets 📚🚀
-**Deep-Research Discovery, Approach-Segregation, and Paper Reading Web Platform**
+# PaperBuckets 📚🔬
+**AI-Assisted Research Discovery, Approach-Segregation, and Dataset Workspace**
 
-PaperBuckets is a free, full-stack scientific research application designed for students, researchers, engineers, and curious minds. Given any research topic (e.g., *"solar car"*, *"battery cooling"*, *"wireless charging"*, or any scientific field), PaperBuckets gathers related literature across open academic databases, automatically segregates papers into clear **sub-approach categories**, and provides an interactive reading workspace with 3 distinct inspection options.
+PaperBuckets is an end-to-end full-stack research platform engineered to help students, researchers, engineers, and developers discover academic papers, understand complex research methodologies through 14-section structured explanations, discover relevant machine learning datasets, and organize their scientific inquiries within a unified workspace.
 
----
-
-## 🌟 Key Features
-
-1. **Multi-Source Academic Gathering**:
-   - Simultaneously queries open, federated academic databases:
-     - **OpenAlex** (over 250M works with citation counts and inverted abstracts)
-     - **arXiv** (preprints, direct open-access PDFs, and author metadata)
-     - **Semantic Scholar** (citation intelligence and study fields)
-     - **Crossref** (authoritative DOIs, publication years, and publisher records)
-   - Intelligent deduplication engine based on DOIs, arXiv IDs, and normalized titles.
-
-2. **Automatic Approach Segregation**:
-   - Dissects any query into distinct technological sub-approaches.
-   - For example, for *"solar car"*:
-     - *Electric Drive & Motor Powertrains*
-     - *Solar Photovoltaic & MPPT Integration*
-     - *Aerodynamics & Lightweight Composite Chassis*
-     - *Battery Storage & Thermal Management*
-     - *Autonomous Navigation & Predictive Energy Routing*
-   - Clicking any category isolates and displays **all** matching research papers in that bucket.
-
-3. **3 Interactive Options for Every Paper**:
-   - 🌐 **Option 1: View Paper on Web**: Opens the original publisher, DOI, or arXiv landing page in a new browser tab.
-   - 📖 **Option 2: View Paper (In-App)**: Opens a focused reader panel inside PaperBuckets showing full metadata, author listings, year, journal/venue, citation count, DOI links, full abstract, live server inspection details, and an **embedded open-access PDF viewer** with full-screen and download capabilities.
-   - ⚡ **Option 3: Show Summary**: Displays a clean, structured 3-part synthesis:
-     - **Core Problem & Bottleneck**
-     - **Approach & Method Applied**
-     - **Key Findings & Empirical Takeaways**
-     - Backed by SQLite database caching so repeat views load in under 1 millisecond with zero API tokens consumed.
-
-4. **Authentication Flow (Email + OTP + Password)**:
-   - **Existing Users**: Sign in with email and password.
-   - **New Users**:
-     1. Enter email and click **Send OTP**.
-     2. Generates a secure 6-digit OTP stored in hashed format with a 10-minute expiration.
-     3. Dispatches via email (Resend / SMTP) or displays via the built-in **Local Dev Helper** banner so testing works instantly without requiring external email credentials.
-     4. Verifies the OTP and lets the user create a password.
-     5. Automatically logs the user in with secure HTTP-only session cookies.
-   - **Personal Research Library**: Saved papers organized by approach category, and personal search history.
-
-5. **SEO & Search Engine Optimization**:
-   - `<title>` containing "PaperBuckets"
-   - Natural `<meta name="description">` mentioning PaperBuckets
-   - Full `<meta name="robots" content="index, follow">`
-   - Open Graph (`og:title`, `og:description`, `og:type`) and Twitter Cards
-   - Canonical link tag
-   - Google Search Console verification placeholder in `<head>`
-   - `public/robots.txt` allowing crawler indexing and pointing to the sitemap
-   - Dynamic `/sitemap.xml` route indexing popular research topics.
+Works for any scientific or engineering field—such as *Solar-Powered Vehicles*, *Battery Cooling Techniques*, *Wireless Charging*, *Bone Fracture Detection*, *Medical Image Classification*, *Quantum Computing*, *Cybersecurity*, or *Deep Learning*.
 
 ---
 
-## 🔍 Why Federated Academic APIs Instead of Blind Web Scraping?
+## 📑 Core Navigation Sections
 
-PaperBuckets intentionally queries federated scientific APIs (OpenAlex, arXiv, Semantic Scholar, Crossref) rather than blindly scraping every website across the web. Here is why:
-
-1. **Anti-Bot Defenses & Cloudflare Challenges**: Scientific publishers (Elsevier, IEEE, Springer, Nature) protect their web servers with advanced Cloudflare, PerimeterX, and CAPTCHA mechanisms. Automated HTML scraping scripts get blocked within seconds.
-2. **Paywalls and Fragmented HTML DOMs**: Every publisher website formats HTML markup differently, and most change class names frequently. Scraping raw HTML yields broken, incomplete data.
-3. **Legal Compliance and Terms of Service**: Scraping paywalled literature violates publisher terms. In contrast, querying OpenAlex, arXiv, and Crossref is 100% compliant, legal, and free for public academic discovery.
-4. **Authoritative DOIs and Direct Open-Access PDFs**: Federated APIs return permanent identifiers (DOIs) and verified open-access PDF links, ensuring users get authentic papers every time.
+1. **Home**: Overview workspace with quick dual-search for papers and datasets, highlighted popular domains, and fast shortcuts.
+2. **Research Papers**: Multi-source academic gathering with automatic approach segregation into dynamic buckets, in-app open-access PDF reader, and 14-section detailed summaries.
+3. **Datasets**: Dedicated discovery engine querying Hugging Face, OpenML, Zenodo, and Kaggle with ML suitability analyses, modalities, and direct repository links.
+4. **My Library**: Personal saved workspace with isolated views for **Saved Papers** and **Saved Datasets**.
+5. **Research History**: Log of past paper and dataset search queries with instant re-run and deletion controls.
+6. **Settings**: Live provider health monitors, session info, and API credential management.
 
 ---
 
-## 🛠️ Tech Stack
+## 🌟 Key Features & Architecture
+
+### 1. Multi-Source Academic Research Gathering
+- **Parallel Federated Queries**:
+  - **OpenAlex Works API**: Searches over 250M+ scientific records with abstract reconstruction from inverted indices.
+  - **arXiv Export API**: Fetches computer science, AI, physics, and math preprints with direct open-access PDF links.
+  - **Semantic Scholar Graph API**: Retrieves citations, study fields, and publication metadata.
+  - **Crossref Works API**: Authoritative publisher records, publication dates, and DOIs.
+- **Google Scholar Support**: Topic-specific direct external launcher opening authentic Google Scholar results in a new tab without fragile or prohibited web scrapers.
+- **General Web Discovery**: Optional integration with Tavily or Brave Search to surface institutional university repositories and preprints.
+- **Intelligent Deduplication**: Merges duplicate records across databases using DOIs, arXiv IDs, and normalized titles.
+
+### 2. Dynamic Approach Segregation Buckets
+- Analyzes titles, abstracts, and keywords to identify orthogonal technological approaches.
+- For example, for *"solar car"*:
+  - *Electric Drive & Motor Powertrains*
+  - *Solar Photovoltaic & MPPT Integration*
+  - *Aerodynamics & Lightweight Composite Chassis*
+  - *Battery Storage & Thermal Management*
+  - *Autonomous Navigation & Predictive Energy Routing*
+- Clicking any bucket isolates and displays **all** matching papers in that category.
+
+### 3. Three Main Paper Actions
+- 🌐 **Option 1: View Paper on Web**: Opens the original publisher, DOI, or arXiv landing page in a new tab.
+- 📖 **Option 2: View Paper (In-App)**: Full metadata, authors, venue, citation count, DOI reference, full abstract, live server inspection details, and an **embedded open-access PDF viewer** with download options.
+- ⚡ **Option 3: Show Summary (Detailed 14 Sections)**:
+  1. *Research Background*
+  2. *Problem Statement*
+  3. *Research Objectives*
+  4. *Existing Methods & Shortcomings*
+  5. *Proposed Methodology (Input, Preprocessing, Models, Workflow, Output)*
+  6. *Architecture & Workflow*
+  7. *Tools & Technologies*
+  8. *Dataset & Experimental Setup*
+  9. *Results & Empirical Findings*
+  10. *Comparison with Existing Methods*
+  11. *Advantages*
+  12. *Limitations*
+  13. *Future Scope*
+  14. *Final Takeaway*
+  - **Source Transparency**: Explicitly labeled as based on *Full Open-Access PDF* or *Abstract & Peer-Reviewed Index*.
+  - **Database Caching**: Cached in SQLite/PostgreSQL so repeat views load in $<1\text{ ms}$ with zero API tokens consumed.
+
+### 4. Dedicated ML/DL Dataset Discovery Module
+- Real queries across:
+  - **Hugging Face Datasets API**: NLP, computer vision, and multimodal datasets.
+  - **OpenML Repository**: Tabular benchmarks and evaluation statistics.
+  - **Zenodo Scientific Records**: Open data repositories curated by CERN/EU OpenAIRE.
+  - **Kaggle & UCI**: Benchmarks for bone fracture detection, battery telemetry, and clinical imaging.
+- **ML Suitability Insights**: Evaluates whether a dataset fits classification, object detection, regression, or sequence forecasting, and highlights recommended model architectures (e.g. YOLOv8, DenseNet-121, Swin Transformer, LSTM).
+- **Paper-to-Dataset Linkages**: Connects research papers with benchmark datasets cited in their abstracts or concepts.
+
+### 5. Authentication & Real Email OTP
+- **Existing Users**: Email & password sign-in with bcrypt hashing.
+- **New Users**:
+  1. User inputs email address $\rightarrow$ clicks **Send Verification OTP**.
+  2. Generates a cryptographically secure 6-digit OTP stored in hashed format with a 10-minute expiration.
+  3. Dispatches via **Resend** or **SMTP**.
+  4. User enters received OTP $\rightarrow$ verified by server.
+  5. User creates password ($\ge 6$ characters) $\rightarrow$ automatically signed in with secure HTTP-only cookies.
+- **Local Development Mode**: If no Resend API key is configured in `.env.local`, a helpful in-UI notification and terminal log displays the OTP so grading and testing works immediately out of the box.
+
+### 6. Dual Database Engine (PostgreSQL + Local WAL SQLite)
+- **Production**: Full **Prisma ORM** schema configured for **PostgreSQL** (Neon, Supabase, Vercel Postgres).
+- **Local Development**: Built-in WAL-mode **`node:sqlite`** database (`paperbuckets.db`) initialized automatically with zero native compile errors or external database setup prerequisites.
+
+---
+
+## 🛠️ Technology Stack
 
 - **Framework**: [Next.js 15](https://nextjs.org/) (App Router, React 18, TypeScript)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) with custom slate/blue research palette
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Database**: Native `node:sqlite` (Node.js built-in SQLite engine — 0 compilation issues, ultra-fast WAL mode)
-- **Authentication**: `bcryptjs` for OTP & password hashing, secure HTTP-only cookies
-- **APIs**: OpenAlex API, arXiv Export API, Semantic Scholar API, Crossref API
+- **Validation**: [Zod](https://zod.dev/)
+- **Database & ORM**: [Prisma ORM](https://www.prisma.io/) + PostgreSQL / Built-in `node:sqlite`
+- **Authentication**: Custom secure session cookies with `bcryptjs` and `jose`
+- **APIs**: OpenAlex, arXiv, Semantic Scholar, Crossref, Hugging Face, OpenML, Zenodo
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Prerequisites
-- Node.js 22+ (tested on Node v24)
-- npm or pnpm
+### 1. Local Directory
+The project is built directly in:
+`Documents/project p/paperbuckets/`
 
-### 2. Installation
+### 2. Install Dependencies
 ```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/paperbuckets.git
-cd paperbuckets
-
-# Install dependencies
+cd "Documents/project p/paperbuckets"
 npm install
 ```
 
-### 3. Environment Configuration
+### 3. Environment Variables
 Copy `.env.example` to `.env.local`:
 ```bash
 cp .env.example .env.local
 ```
 
-Key environment variables:
-- `NEXT_PUBLIC_APP_URL`: Your web app URL (default: `http://localhost:3000`).
-- `AUTH_SECRET`: Secret key for session encryption.
-- `RESEND_API_KEY`: *(Optional)* For sending OTP emails via Resend. If not configured, PaperBuckets runs in development mode and provides an instant in-UI helper code for testing.
-- `OPENALEX_MAILTO`: *(Optional)* Your email to access OpenAlex's polite API pool.
-- `GEMINI_API_KEY`: *(Optional)* If you wish to use Gemini for enhanced summaries. If omitted, PaperBuckets' built-in zero-cost extractive NLP summarizer is used automatically.
-- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`: *(Optional)* Verification code for Google Search Console.
-
-### 4. Running the Development Server
+### 4. Run Development Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-### 5. Running Production Build
+### 5. Production Build & Run
 ```bash
 npm run build
-npm run start
+npm start
 ```
 
----
-
-## 📂 Project Structure
-
-```
-paperbuckets/
-├── public/
-│   ├── robots.txt              # Crawler permissions & sitemap reference
-│   └── favicon.ico
-├── src/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── auth/           # OTP, Signup, Login, Me, Logout endpoints
-│   │   │   ├── paper/          # In-app summary & link inspector endpoints
-│   │   │   ├── search/         # Parallel academic search & segregation
-│   │   │   └── user/           # Saved papers & search history
-│   │   ├── globals.css         # Dark research theme & scrollbar styles
-│   │   ├── layout.tsx          # SEO metadata, Open Graph, GSC verification
-│   │   ├── page.tsx            # Main research discovery workspace
-│   │   └── sitemap.ts          # Dynamic sitemap.xml generator
-│   ├── components/
-│   │   ├── AuthModal.tsx       # Email + OTP + Password signup & login modal
-│   │   ├── BucketTabs.tsx      # Sub-approach category selector & counts
-│   │   ├── InAppReaderModal.tsx# In-app reader with open-access PDF viewer
-│   │   ├── Navbar.tsx          # Branding, auth controls, saved drawer trigger
-│   │   ├── PaperCard.tsx       # Research card with the 3 paper actions
-│   │   ├── SavedModal.tsx      # Personal research library & search history
-│   │   └── SummaryModal.tsx    # 3-part structured summary with DB caching
-│   └── lib/
-│       ├── academic-api.ts     # OpenAlex, arXiv, Semantic Scholar, Crossref
-│       ├── auth.ts             # Password/OTP hashing and session management
-│       ├── db.ts               # Node.js built-in SQLite database & schema
-│       ├── page-inspector.ts   # Safe page inspection & meta extractor
-│       ├── segregation.ts      # Sub-approach dynamic clustering algorithm
-│       ├── summarizer.ts       # Structured 3-point summarizer & DB cache
-│       └── types.ts            # TypeScript interfaces
-├── .env.example
-├── .gitignore
-├── next.config.ts
-├── package.json
-├── tailwind.config.ts
-└── tsconfig.json
-```
-
----
-
-## 🔗 Step-by-Step: Connecting to GitHub & Publishing (When You're Ready)
-
-As requested, this project is **prepared locally** and **NOT** pushed to GitHub yet. When you have reviewed and approved the application, follow these simple steps to link and push it to your GitHub account:
-
-### Step A: Authenticate with GitHub CLI
-Run this command in your terminal:
+### 6. Run Integration Test Suite
 ```bash
+node scripts/test-master.mjs
+```
+
+---
+
+## 🔑 Environment Variables Reference (`.env.example`)
+
+```env
+# Web Application URL (Canonical links, sitemaps)
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+# Auth Secret (Signing session cookies)
+AUTH_SECRET=paperbuckets_super_secret_jwt_key_at_least_32_chars_long_2026
+
+# Database (PostgreSQL for Neon / Supabase; SQLite fallback used when omitted locally)
+DATABASE_URL=postgresql://user:password@ep-sample.neon.tech/paperbuckets?sslmode=require
+
+# Email / OTP Delivery (Resend API recommended)
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=PaperBuckets <onboarding@resend.dev>
+
+# Optional SMTP Alternative
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+
+# Academic APIs (OpenAlex polite pool)
+OPENALEX_MAILTO=researcher@paperbuckets.dev
+SEMANTIC_SCHOLAR_API_KEY=
+
+# Optional Web Discovery & AI Enhancers
+TAVILY_API_KEY=
+GEMINI_API_KEY=
+
+# Google Search Console Verification code
+NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=
+```
+
+---
+
+## 🔒 GitHub Publishing (Awaiting User Review & Approval)
+
+When you have reviewed and approved the application, run these commands to push the repository to your GitHub account (`nhkarthikeyasingh-glitch`):
+
+```bash
+# Authenticate GitHub CLI
 gh auth login
-```
-Follow the interactive prompt:
-1. Select **GitHub.com**
-2. Select **HTTPS**
-3. Choose **Login with a web browser** or paste your **Personal Access Token**
-4. Copy the one-time code and confirm in your browser.
 
-### Step B: Verify Connection
-```bash
-gh auth status
-```
-
-### Step C: Create the GitHub Repository and Push
-```bash
-cd c:\Users\Karthikeya\OneDrive\Documents\MATLAB\paperbuckets
-
-# Create a new repository on your GitHub account (public or private)
-gh repo create PaperBuckets --public --source=. --remote=origin
-
-# Push to your GitHub repository
+# Publish repository
+cd "Documents/project p/paperbuckets"
+gh repo create paperbuckets --public --source=. --remote=origin
 git push -u origin main
 ```
 
 ---
 
 ## 📄 License
-MIT License. Free for anyone to access, use, and learn from.
+MIT License. Free and open access for global research.

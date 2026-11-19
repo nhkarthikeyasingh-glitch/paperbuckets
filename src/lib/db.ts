@@ -1,8 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
-import fs from "node:fs";
 
-// Resolve database file location
 const DB_DIR = process.cwd();
 const DB_PATH = path.join(DB_DIR, "paperbuckets.db");
 
@@ -11,7 +9,6 @@ let dbInstance: DatabaseSync | null = null;
 export function getDb(): DatabaseSync {
   if (!dbInstance) {
     dbInstance = new DatabaseSync(DB_PATH);
-    // Enable WAL mode for concurrent read/write performance
     dbInstance.exec("PRAGMA journal_mode = WAL;");
     dbInstance.exec("PRAGMA synchronous = NORMAL;");
     initializeSchema(dbInstance);
@@ -38,6 +35,16 @@ function initializeSchema(db: DatabaseSync) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_otp_email ON otp_codes(email);
+
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
 
     CREATE TABLE IF NOT EXISTS sessions (
       id TEXT PRIMARY KEY,
@@ -70,9 +77,28 @@ function initializeSchema(db: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_saved_user ON saved_papers(user_id);
 
+    CREATE TABLE IF NOT EXISTS saved_datasets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      dataset_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      source TEXT NOT NULL,
+      data_type TEXT NOT NULL,
+      ml_task TEXT NOT NULL,
+      url TEXT NOT NULL,
+      download_url TEXT,
+      created_at INTEGER NOT NULL,
+      UNIQUE(user_id, dataset_id),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_saved_datasets_user ON saved_datasets(user_id);
+
     CREATE TABLE IF NOT EXISTS search_history (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
+      search_type TEXT NOT NULL DEFAULT 'paper',
       query TEXT NOT NULL,
       result_count INTEGER NOT NULL,
       categories TEXT NOT NULL,
@@ -122,7 +148,6 @@ export function createUser(id: string, email: string, passwordHash: string) {
 // OTP Operations
 export function storeOtp(id: string, email: string, codeHash: string, expiresAt: number) {
   const db = getDb();
-  // Invalidate any older unused OTPs for this email
   db.prepare("UPDATE otp_codes SET used = 1 WHERE LOWER(email) = LOWER(?) AND used = 0").run(email);
   const stmt = db.prepare("INSERT INTO otp_codes (id, email, code_hash, expires_at, used, created_at) VALUES (?, LOWER(?), ?, ?, 0, ?)");
   stmt.run(id, email, codeHash, expiresAt, Date.now());
@@ -138,6 +163,27 @@ export function getLatestActiveOtp(email: string) {
 export function markOtpUsed(id: string) {
   const db = getDb();
   db.prepare("UPDATE otp_codes SET used = 1 WHERE id = ?").run(id);
+}
+
+// Password Reset Operations
+export function storePasswordResetToken(id: string, userId: string, tokenHash: string, expiresAt: number) {
+  const db = getDb();
+  db.prepare("UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?").run(userId);
+  const stmt = db.prepare("INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)");
+  stmt.run(id, userId, tokenHash, expiresAt, Date.now());
+}
+
+export function getActiveResetToken(tokenHash: string) {
+  const db = getDb();
+  const now = Date.now();
+  const stmt = db.prepare("SELECT * FROM password_reset_tokens WHERE token_hash = ? AND used = 0 AND expires_at > ? LIMIT 1");
+  return stmt.get(tokenHash, now) as { id: string; user_id: string; token_hash: string; expires_at: number } | undefined;
+}
+
+export function updateUserPassword(userId: string, newPasswordHash: string) {
+  const db = getDb();
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newPasswordHash, userId);
+  db.prepare("UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?").run(userId);
 }
 
 // Session Operations
@@ -216,21 +262,95 @@ export function removeUserSavedPaper(userId: string, paperId: string) {
   db.prepare("DELETE FROM saved_papers WHERE user_id = ? AND paper_id = ?").run(userId, paperId);
 }
 
-// Search History
-export function recordSearchHistory(id: string, userId: string, query: string, resultCount: number, categories: string[]) {
+// Saved Datasets
+export function saveUserDataset(record: {
+  id: string;
+  userId: string;
+  datasetId: string;
+  name: string;
+  description: string;
+  source: string;
+  dataType: string;
+  mlTask: string;
+  url: string;
+  downloadUrl: string | null;
+}) {
   const db = getDb();
-  const stmt = db.prepare("INSERT INTO search_history (id, user_id, query, result_count, categories, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-  stmt.run(id, userId, query, resultCount, JSON.stringify(categories), Date.now());
+  const stmt = db.prepare(`
+    INSERT INTO saved_datasets (id, user_id, dataset_id, name, description, source, data_type, ml_task, url, download_url, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, dataset_id) DO UPDATE SET
+      name = excluded.name,
+      description = excluded.description
+  `);
+  stmt.run(
+    record.id,
+    record.userId,
+    record.datasetId,
+    record.name,
+    record.description,
+    record.source,
+    record.dataType,
+    record.mlTask,
+    record.url,
+    record.downloadUrl,
+    Date.now()
+  );
 }
 
-export function getUserSearchHistory(userId: string, limit = 10) {
+export function getUserSavedDatasets(userId: string) {
   const db = getDb();
-  const stmt = db.prepare("SELECT * FROM search_history WHERE user_id = ? ORDER BY created_at DESC LIMIT ?");
-  const rows = stmt.all(userId, limit) as any[];
+  const stmt = db.prepare("SELECT * FROM saved_datasets WHERE user_id = ? ORDER BY created_at DESC");
+  return stmt.all(userId) as any[];
+}
+
+export function removeUserSavedDataset(userId: string, datasetId: string) {
+  const db = getDb();
+  db.prepare("DELETE FROM saved_datasets WHERE user_id = ? AND dataset_id = ?").run(userId, datasetId);
+}
+
+// Search History
+export function recordSearchHistory(
+  id: string,
+  userId: string,
+  searchType: "paper" | "dataset",
+  query: string,
+  resultCount: number,
+  categories: string[]
+) {
+  const db = getDb();
+  const stmt = db.prepare("INSERT INTO search_history (id, user_id, search_type, query, result_count, categories, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  stmt.run(id, userId, searchType, query, resultCount, JSON.stringify(categories), Date.now());
+}
+
+export function getUserSearchHistory(userId: string, searchType?: "paper" | "dataset", limit = 20) {
+  const db = getDb();
+  let query = "SELECT * FROM search_history WHERE user_id = ?";
+  const params: any[] = [userId];
+
+  if (searchType) {
+    query += " AND search_type = ?";
+    params.push(searchType);
+  }
+  query += " ORDER BY created_at DESC LIMIT ?";
+  params.push(limit);
+
+  const stmt = db.prepare(query);
+  const rows = stmt.all(...params) as any[];
   return rows.map((r) => ({
     ...r,
     categories: JSON.parse(r.categories || "[]"),
   }));
+}
+
+export function deleteHistoryItem(userId: string, historyId: string) {
+  const db = getDb();
+  db.prepare("DELETE FROM search_history WHERE id = ? AND user_id = ?").run(historyId, userId);
+}
+
+export function clearUserHistory(userId: string) {
+  const db = getDb();
+  db.prepare("DELETE FROM search_history WHERE user_id = ?").run(userId);
 }
 
 // Summary Cache
@@ -254,7 +374,7 @@ export function setCachedPaperSummary(paperId: string, problem: string, approach
   stmt.run(paperId, problem, approach, findings, rawSummary, Date.now());
 }
 
-// Page Inspector Details Cache
+// Page Details Cache
 export function getCachedPaperDetails(paperId: string) {
   const db = getDb();
   const stmt = db.prepare("SELECT * FROM paper_details_cache WHERE paper_id = ? LIMIT 1");
