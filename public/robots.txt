@@ -1,0 +1,7 @@
+# Robots.txt for PaperBuckets - Deep Research Discovery & Paper Reading
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# Sitemap location
+Sitemap: https://paperbuckets.vercel.app/sitemap.xml
