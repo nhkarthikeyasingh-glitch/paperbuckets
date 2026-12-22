@@ -5,44 +5,35 @@ import { getUserSavedDatasets, saveUserDataset, removeUserSavedDataset } from "@
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const datasets = getUserSavedDatasets(user.id);
-  return NextResponse.json({ datasets });
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ datasets: getUserSavedDatasets(user.id) });
 }
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Please sign in to save datasets." }, { status: 401 });
-  }
+  if (!user) return NextResponse.json({ error: "Please sign in to save datasets." }, { status: 401 });
 
   try {
     const body = await req.json();
-    const { datasetId, name, description, source, dataType, mlTask, url, downloadUrl } = body;
-
+    const { datasetId, name, description, source, dataType, mlTask, license, url, downloadUrl } = body;
     if (!datasetId || !name) {
-      return NextResponse.json({ error: "Missing required dataset fields." }, { status: 400 });
+      return NextResponse.json({ error: "Missing dataset fields." }, { status: 400 });
     }
-
-    const recordId = crypto.randomUUID();
     saveUserDataset({
-      id: recordId,
+      id: crypto.randomUUID(),
       userId: user.id,
-      datasetId,
-      name,
-      description: description || "",
-      source: source || "External Repository",
-      dataType: dataType || "Tabular",
-      mlTask: mlTask || "Classification",
-      url: url || "",
-      downloadUrl: downloadUrl || null,
+      datasetId: String(datasetId),
+      name: String(name),
+      description: String(description || ""),
+      source: String(source || "Repository"),
+      dataType: String(dataType || "Other"),
+      mlTask: String(mlTask || "Other"),
+      license: String(license || "See source"),
+      url: String(url || ""),
+      downloadUrl: downloadUrl ? String(downloadUrl) : null,
     });
-
-    return NextResponse.json({ success: true, message: "Dataset saved to your library." });
-  } catch (err: any) {
+    return NextResponse.json({ success: true, message: "Dataset saved." });
+  } catch (err) {
     console.error("Save dataset error:", err);
     return NextResponse.json({ error: "Failed to save dataset." }, { status: 500 });
   }
@@ -50,22 +41,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { searchParams } = new URL(req.url);
-    const datasetId = searchParams.get("datasetId");
-
-    if (!datasetId) {
-      return NextResponse.json({ error: "Dataset ID is required." }, { status: 400 });
-    }
-
-    removeUserSavedDataset(user.id, datasetId);
-    return NextResponse.json({ success: true, message: "Dataset removed from saved items." });
-  } catch (err: any) {
-    console.error("Delete dataset error:", err);
-    return NextResponse.json({ error: "Failed to delete saved dataset." }, { status: 500 });
-  }
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const datasetId = new URL(req.url).searchParams.get("datasetId");
+  if (!datasetId) return NextResponse.json({ error: "Dataset ID required." }, { status: 400 });
+  removeUserSavedDataset(user.id, datasetId);
+  return NextResponse.json({ success: true, message: "Dataset removed." });
 }

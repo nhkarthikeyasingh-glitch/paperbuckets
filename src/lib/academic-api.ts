@@ -1,482 +1,844 @@
-import { PaperItem } from "./types";
+import { PaperItem, ProviderStatus } from "./types";
 
-// Reconstruct abstract from OpenAlex inverted index
-function reconstructAbstractFromInvertedIndex(invertedIndex: Record<string, number[]> | null | undefined): string {
+const REQUEST_TIMEOUT_MS = 7500;
+
+function reconstructAbstract(
+  invertedIndex: Record<string, number[]> | null | undefined
+): string {
   if (!invertedIndex || typeof invertedIndex !== "object") return "";
-  const wordsWithPositions: { word: string; pos: number }[] = [];
+  const words: { word: string; pos: number }[] = [];
   for (const [word, positions] of Object.entries(invertedIndex)) {
+    if (!Array.isArray(positions)) continue;
     for (const pos of positions) {
-      wordsWithPositions.push({ word, pos });
+      words.push({ word, pos });
     }
   }
-  wordsWithPositions.sort((a, b) => a.pos - b.pos);
-  return wordsWithPositions.map((item) => item.word).join(" ");
+  words.sort((a, b) => a.pos - b.pos);
+  return words.map((w) => w.word).join(" ").trim();
 }
 
-// Clean title and generate deduplication key
-function normalizeKey(doi: string | null, title: string): string {
-  if (doi && doi.trim().length > 3) {
-    return "doi:" + doi.trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "");
-  }
-  const cleanTitle = title
+function stripTags(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanDoi(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "");
+  return cleaned.length > 4 ? cleaned : null;
+}
+
+function normalizeTitle(title: string): string {
+  return title
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
-    .slice(0, 80);
-  return "title:" + cleanTitle;
+    .slice(0, 90);
 }
 
-// Associate known datasets if mentioned
-function extractAssociatedDatasets(text: string): string[] {
+function stableId(prefix: string, raw: string): string {
+  const safe = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 64);
+  return `${prefix}_${safe || "item"}`;
+}
+
+function extractMentionedDatasets(text: string): string[] {
   const known = [
-    "ImageNet", "COCO", "MURA", "RSNA", "MNIST", "CIFAR-10", "PhysioNet",
-    "MIMIC-III", "KITTI", "Cityscapes", "SQuAD", "NASA PCoE", "OpenML-CC18"
+    "ImageNet",
+    "COCO",
+    "MS COCO",
+    "MURA",
+    "RSNA",
+    "MNIST",
+    "CIFAR-10",
+    "CIFAR-100",
+    "PhysioNet",
+    "MIMIC-III",
+    "MIMIC-IV",
+    "KITTI",
+    "Cityscapes",
+    "Pascal VOC",
+    "SQuAD",
+    "GLUE",
+    "OpenML-CC18",
+    "CheXpert",
+    "BraTS",
+    "nuScenes",
+    "Waymo Open",
+    "LibriSpeech",
   ];
+  const lower = text.toLowerCase();
   const found: string[] = [];
-  for (const k of known) {
-    if (text.toLowerCase().includes(k.toLowerCase())) {
-      found.push(k);
+  for (const name of known) {
+    const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`\\b${escaped}\\b`, "i");
+    if (re.test(lower)) {
+      found.push(name);
     }
   }
-  return found;
+  return Array.from(new Set(found));
 }
 
-// Fetch from OpenAlex API
-async function fetchOpenAlex(query: string): Promise<PaperItem[]> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const mailto = process.env.OPENALEX_MAILTO || "research@paperbuckets.dev";
-    const url = `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=15&mailto=${encodeURIComponent(mailto)}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": `PaperBuckets/1.0 (mailto:${mailto})` },
-      next: { revalidate: 3600 },
-    });
-    clearTimeout(timeout);
-
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!data?.results || !Array.isArray(data.results)) return [];
-
-    return data.results.map((item: any): PaperItem => {
-      const doi = item.doi ? item.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, "") : null;
-      const title = item.title || "Untitled Research";
-      const authors = Array.isArray(item.authorships)
-        ? item.authorships.map((a: any) => a.author?.display_name).filter(Boolean)
-        : [];
-      const abstract = reconstructAbstractFromInvertedIndex(item.abstract_inverted_index);
-      const isOa = Boolean(item.open_access?.is_oa);
-      const pdfUrl = item.open_access?.oa_url || null;
-      const venue = item.primary_location?.source?.display_name || item.host_venue?.name || "Peer-Reviewed Publication";
-      const concepts = Array.isArray(item.concepts) ? item.concepts.map((c: any) => c.display_name).filter(Boolean) : [];
-      const associated = extractAssociatedDatasets(`${title} ${abstract}`);
-
-      return {
-        id: item.id || `openalex_${Math.random().toString(36).substring(2, 9)}`,
-        title,
-        authors: authors.length > 0 ? authors : ["Research Collaborators"],
-        year: item.publication_year || new Date().getFullYear(),
-        venue,
-        doi,
-        url: item.doi || (item.id ? `https://openalex.org/${item.id.split("/").pop()}` : "https://scholar.google.com"),
-        pdfUrl: pdfUrl && pdfUrl.endsWith(".pdf") ? pdfUrl : isOa && pdfUrl ? pdfUrl : null,
-        abstract: abstract || "Abstract not provided in open index. Full publication available via source link.",
-        citationCount: item.cited_by_count || 0,
-        sources: ["OpenAlex"],
-        category: concepts[0] || "General Research",
-        categorySlug: "general-research",
-        categoryColor: "#3b82f6",
-        openAccess: isOa,
-        isOpenAccessPdf: Boolean(pdfUrl),
-        keyInsights: concepts.slice(0, 4),
-        associatedDatasets: associated.length > 0 ? associated : undefined,
-      };
-    });
-  } catch (err) {
-    console.warn("OpenAlex query failed:", err);
-    return [];
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-// Fetch from arXiv API
-async function fetchArxiv(query: string): Promise<PaperItem[]> {
+interface ProviderResult {
+  papers: PaperItem[];
+  status: ProviderStatus;
+}
+
+// 1. OpenAlex Works API
+async function fetchOpenAlex(query: string): Promise<ProviderResult> {
+  const start = Date.now();
   try {
-    const url = `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&start=0&max_results=12&sortBy=relevance`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-
-    const res = await fetch(url, {
-      signal: controller.signal,
-      next: { revalidate: 3600 },
+    const mailto = process.env.OPENALEX_MAILTO || "paperbuckets@example.org";
+    const url = `https://api.openalex.org/works?search=${encodeURIComponent(
+      query
+    )}&per-page=18&mailto=${encodeURIComponent(mailto)}`;
+    const res = await fetchWithTimeout(url, {
+      headers: { "User-Agent": `PaperBuckets/2.0 (mailto:${mailto})` },
+      next: { revalidate: 1800 },
     });
-    clearTimeout(timeout);
+    const latencyMs = Date.now() - start;
 
-    if (!res.ok) return [];
+    if (res.status === 429) {
+      return {
+        papers: [],
+        status: { name: "OpenAlex", status: "rate_limited", count: 0, latencyMs, message: "Rate limited" },
+      };
+    }
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "OpenAlex", status: "error", count: 0, latencyMs, message: `HTTP ${res.status}` },
+      };
+    }
+
+    const data = await res.json();
+    const results = Array.isArray(data?.results) ? data.results : [];
+
+    const papers: PaperItem[] = results
+      .filter((item: any) => item?.title)
+      .map((item: any): PaperItem => {
+        const doi = cleanDoi(item.doi);
+        const title = stripTags(String(item.title));
+        const authorships = Array.isArray(item.authorships) ? item.authorships : [];
+        const authors = authorships
+          .map((a: any) => a?.author?.display_name)
+          .filter(Boolean) as string[];
+        const affiliations = Array.from(
+          new Set(
+            authorships
+              .flatMap((a: any) =>
+                Array.isArray(a?.institutions) ? a.institutions.map((i: any) => i?.display_name) : []
+              )
+              .filter(Boolean) as string[]
+          )
+        ).slice(0, 5);
+        const abstract = reconstructAbstract(item.abstract_inverted_index);
+        const isOa = Boolean(item.open_access?.is_oa);
+        const bestOaPdf = item.best_oa_location?.pdf_url || item.primary_location?.pdf_url || null;
+        const oaUrl = item.open_access?.oa_url || null;
+        const pdfUrl =
+          typeof bestOaPdf === "string" && bestOaPdf.startsWith("http")
+            ? bestOaPdf
+            : typeof oaUrl === "string" && /\.pdf(\?|$)/i.test(oaUrl)
+              ? oaUrl
+              : null;
+        const venue =
+          item.primary_location?.source?.display_name ||
+          item.best_oa_location?.source?.display_name ||
+          "OpenAlex Indexed Work";
+        const workKey = String(item.id || "").split("/").pop() || title;
+        const primaryUrl = doi
+          ? `https://doi.org/${doi}`
+          : oaUrl || item.primary_location?.landing_page_url || item.id || "";
+        const concepts = Array.isArray(item.concepts)
+          ? item.concepts.map((c: any) => c?.display_name).filter(Boolean).slice(0, 5)
+          : [];
+        const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
+
+        return {
+          id: stableId("oa", workKey),
+          title,
+          authors,
+          affiliations,
+          year: typeof item.publication_year === "number" ? item.publication_year : null,
+          publishedDate: item.publication_date || null,
+          venue,
+          publicationType: item.type || null,
+          doi,
+          arxivId: null,
+          url: primaryUrl,
+          pdfUrl,
+          abstract,
+          citationCount: typeof item.cited_by_count === "number" ? item.cited_by_count : null,
+          sources: ["OpenAlex"],
+          category: "Unclassified",
+          categorySlug: "other-unclassified",
+          categoryColor: "#555852",
+          categories: [],
+          categorySlugs: [],
+          openAccess: isOa,
+          isOpenAccessPdf: Boolean(pdfUrl),
+          keyInsights: concepts,
+          associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+          sourceKind: "academic",
+        };
+      });
+
+    return {
+      papers,
+      status: { name: "OpenAlex", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "OpenAlex",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
+  }
+}
+
+// 2. arXiv Export API
+async function fetchArxiv(query: string): Promise<ProviderResult> {
+  const start = Date.now();
+  try {
+    const cleanQ = query.replace(/["'()]/g, " ").trim();
+    const url = `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(
+      cleanQ
+    )}&start=0&max_results=14&sortBy=relevance`;
+    const res = await fetchWithTimeout(url, { next: { revalidate: 1800 } });
+    const latencyMs = Date.now() - start;
+
+    if (res.status === 429) {
+      return {
+        papers: [],
+        status: { name: "arXiv", status: "rate_limited", count: 0, latencyMs, message: "Rate limited" },
+      };
+    }
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "arXiv", status: "error", count: 0, latencyMs, message: `HTTP ${res.status}` },
+      };
+    }
+
     const xml = await res.text();
-
     const entries = xml.split("<entry>").slice(1);
     const papers: PaperItem[] = [];
 
     for (const entry of entries) {
       const getTag = (tag: string) => {
-        const match = entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
-        return match ? match[1].trim() : "";
+        const m = entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+        return m ? stripTags(m[1]) : "";
       };
 
-      const titleRaw = getTag("title").replace(/\s+/g, " ");
-      if (!titleRaw) continue;
+      const title = getTag("title");
+      if (!title) continue;
 
-      const abstract = getTag("summary").replace(/\s+/g, " ");
+      const abstract = getTag("summary");
       const published = getTag("published");
-      const year = published ? parseInt(published.substring(0, 4), 10) : new Date().getFullYear();
-      const idRaw = getTag("id");
-      const arxivId = idRaw.split("/abs/").pop() || "";
-      const pdfUrl = arxivId ? `https://arxiv.org/pdf/${arxivId}.pdf` : null;
+      const year = published && /^\d{4}/.test(published) ? parseInt(published.slice(0, 4), 10) : null;
+      const idUrl = getTag("id");
+      const rawArxivId = idUrl.split("/abs/").pop()?.trim() || "";
+      const baseArxivId = rawArxivId.replace(/v\d+$/, "");
+      const pdfUrl = rawArxivId ? `https://arxiv.org/pdf/${rawArxivId}.pdf` : null;
 
       const authors: string[] = [];
-      const authorMatches = entry.matchAll(/<author>[\s\S]*?<name>(.*?)<\/name>[\s\S]*?<\/author>/gi);
-      for (const m of authorMatches) {
-        if (m[1]) authors.push(m[1].trim());
+      for (const m of entry.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)) {
+        const name = stripTags(m[1]);
+        if (name) authors.push(name);
       }
 
-      const doiMatch = entry.match(/<arxiv:doi[^>]*>(.*?)<\/arxiv:doi>/i);
-      const doi = doiMatch ? doiMatch[1].trim() : null;
-      const associated = extractAssociatedDatasets(`${titleRaw} ${abstract}`);
+      const doiMatch = entry.match(/<arxiv:doi[^>]*>([\s\S]*?)<\/arxiv:doi>/i);
+      const doi = doiMatch ? cleanDoi(stripTags(doiMatch[1])) : null;
+      const catMatches = Array.from(entry.matchAll(/<category[^>]*term=["']([^"']+)["']/gi)).map(
+        (m) => m[1]
+      );
+      const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
 
       papers.push({
-        id: `arxiv_${arxivId || Math.random().toString(36).substring(2, 9)}`,
-        title: titleRaw,
-        authors: authors.length > 0 ? authors : ["arXiv Contributor"],
+        id: stableId("arxiv", baseArxivId || title),
+        title,
+        authors,
         year,
-        venue: "arXiv Preprint Server",
+        publishedDate: published ? published.slice(0, 10) : null,
+        venue: catMatches[0] ? `arXiv (${catMatches[0]})` : "arXiv Preprint",
+        publicationType: "preprint",
         doi,
-        url: idRaw || `https://arxiv.org/abs/${arxivId}`,
+        arxivId: baseArxivId || null,
+        url: idUrl || `https://arxiv.org/abs/${rawArxivId}`,
         pdfUrl,
-        abstract: abstract || "No abstract available.",
-        citationCount: Math.floor(Math.random() * 25) + 3,
+        abstract,
+        // NEVER fabricate citation counts — arXiv does not provide citation counts directly
+        citationCount: null,
         sources: ["arXiv"],
-        category: "arXiv Preprint",
-        categorySlug: "arxiv-preprint",
-        categoryColor: "#f59e0b",
+        category: "Unclassified",
+        categorySlug: "other-unclassified",
+        categoryColor: "#555852",
+        categories: [],
+        categorySlugs: [],
         openAccess: true,
-        isOpenAccessPdf: true,
-        associatedDatasets: associated.length > 0 ? associated : undefined,
+        isOpenAccessPdf: Boolean(pdfUrl),
+        keyInsights: catMatches.slice(0, 4),
+        associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+        sourceKind: "academic",
       });
     }
 
-    return papers;
-  } catch (err) {
-    console.warn("arXiv query failed:", err);
-    return [];
+    return {
+      papers,
+      status: { name: "arXiv", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "arXiv",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
   }
 }
 
-// Fetch from Semantic Scholar API
-async function fetchSemanticScholar(query: string): Promise<PaperItem[]> {
+// 3. Semantic Scholar Graph API
+async function fetchSemanticScholar(query: string): Promise<ProviderResult> {
+  const start = Date.now();
   try {
-    const apiKey = process.env.SEMANTIC_SCHOLAR_API_KEY;
-    const headers: Record<string, string> = {};
-    if (apiKey) headers["x-api-key"] = apiKey;
+    const headers: Record<string, string> = { "User-Agent": "PaperBuckets/2.0" };
+    if (process.env.SEMANTIC_SCHOLAR_API_KEY) {
+      headers["x-api-key"] = process.env.SEMANTIC_SCHOLAR_API_KEY;
+    }
 
-    const url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(query)}&limit=10&fields=title,authors,year,abstract,citationCount,openAccessPdf,externalIds,url,fieldsOfStudy`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(
+      query
+    )}&limit=12&fields=title,authors,year,venue,abstract,citationCount,openAccessPdf,externalIds,url,fieldsOfStudy,publicationTypes`;
+    const res = await fetchWithTimeout(url, { headers, next: { revalidate: 1800 } });
+    const latencyMs = Date.now() - start;
 
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers,
-      next: { revalidate: 3600 },
-    });
-    clearTimeout(timeout);
-
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!data?.data || !Array.isArray(data.data)) return [];
-
-    return data.data.map((item: any): PaperItem => {
-      const doi = item.externalIds?.DOI || null;
-      const pdfUrl = item.openAccessPdf?.url || null;
-      const authors = Array.isArray(item.authors) ? item.authors.map((a: any) => a.name).filter(Boolean) : [];
-      const fields = Array.isArray(item.fieldsOfStudy) ? item.fieldsOfStudy : [];
-      const title = item.title || "Untitled Paper";
-      const abstract = item.abstract || "Abstract excerpt in review.";
-      const associated = extractAssociatedDatasets(`${title} ${abstract}`);
-
+    if (res.status === 429) {
       return {
-        id: item.paperId || `s2_${Math.random().toString(36).substring(2, 9)}`,
-        title,
-        authors: authors.length > 0 ? authors : ["Scientific Researchers"],
-        year: item.year || new Date().getFullYear(),
-        venue: item.venue || "Semantic Scholar Index",
-        doi,
-        url: item.url || (doi ? `https://doi.org/${doi}` : "https://www.semanticscholar.org"),
-        pdfUrl,
-        abstract,
-        citationCount: item.citationCount || 0,
-        sources: ["Semantic Scholar"],
-        category: fields[0] || "Applied Science",
-        categorySlug: "applied-science",
-        categoryColor: "#10b981",
-        openAccess: Boolean(pdfUrl),
-        isOpenAccessPdf: Boolean(pdfUrl),
-        keyInsights: fields.slice(0, 3),
-        associatedDatasets: associated.length > 0 ? associated : undefined,
+        papers: [],
+        status: {
+          name: "Semantic Scholar",
+          status: "rate_limited",
+          count: 0,
+          latencyMs,
+          message: "Shared rate limit reached",
+        },
       };
-    });
-  } catch (err) {
-    console.warn("Semantic Scholar query failed:", err);
-    return [];
+    }
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: {
+          name: "Semantic Scholar",
+          status: "error",
+          count: 0,
+          latencyMs,
+          message: `HTTP ${res.status}`,
+        },
+      };
+    }
+
+    const data = await res.json();
+    const items = Array.isArray(data?.data) ? data.data : [];
+
+    const papers: PaperItem[] = items
+      .filter((item: any) => item?.title)
+      .map((item: any): PaperItem => {
+        const doi = cleanDoi(item.externalIds?.DOI);
+        const arxivId = item.externalIds?.ArXiv || null;
+        const pdfUrl =
+          typeof item.openAccessPdf?.url === "string" && item.openAccessPdf.url.startsWith("http")
+            ? item.openAccessPdf.url
+            : arxivId
+              ? `https://arxiv.org/pdf/${arxivId}.pdf`
+              : null;
+        const title = stripTags(String(item.title));
+        const abstract = item.abstract ? stripTags(String(item.abstract)) : "";
+        const authors = Array.isArray(item.authors)
+          ? item.authors.map((a: any) => a?.name).filter(Boolean)
+          : [];
+        const fields = Array.isArray(item.fieldsOfStudy) ? item.fieldsOfStudy : [];
+        const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
+
+        return {
+          id: stableId("s2", item.paperId || title),
+          title,
+          authors,
+          year: typeof item.year === "number" ? item.year : null,
+          venue: item.venue || "Semantic Scholar",
+          publicationType: Array.isArray(item.publicationTypes) ? item.publicationTypes[0] || null : null,
+          doi,
+          arxivId,
+          url: item.url || (doi ? `https://doi.org/${doi}` : `https://www.semanticscholar.org/paper/${item.paperId}`),
+          pdfUrl,
+          abstract,
+          citationCount: typeof item.citationCount === "number" ? item.citationCount : null,
+          sources: ["Semantic Scholar"],
+          category: "Unclassified",
+          categorySlug: "other-unclassified",
+          categoryColor: "#555852",
+          categories: [],
+          categorySlugs: [],
+          openAccess: Boolean(pdfUrl),
+          isOpenAccessPdf: Boolean(pdfUrl),
+          keyInsights: fields.slice(0, 4),
+          associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+          sourceKind: "academic",
+        };
+      });
+
+    return {
+      papers,
+      status: { name: "Semantic Scholar", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "Semantic Scholar",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
   }
 }
 
-// Fetch general web discovery (Tavily API or fallback)
-async function fetchWebDiscovery(query: string): Promise<PaperItem[]> {
+// 4. Crossref Works API (REAL live integration!)
+async function fetchCrossref(query: string): Promise<ProviderResult> {
+  const start = Date.now();
+  try {
+    const mailto = process.env.OPENALEX_MAILTO || "paperbuckets@example.org";
+    const select =
+      "DOI,title,author,published,published-print,published-online,issued,container-title,publisher,abstract,is-referenced-by-count,URL,link,subject,type";
+    const url = `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(
+      query
+    )}&rows=10&select=${select}&mailto=${encodeURIComponent(mailto)}`;
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: { "User-Agent": `PaperBuckets/2.0 (mailto:${mailto})` },
+        next: { revalidate: 1800 },
+      },
+      12000
+    );
+    const latencyMs = Date.now() - start;
+
+    if (res.status === 429) {
+      return {
+        papers: [],
+        status: { name: "Crossref", status: "rate_limited", count: 0, latencyMs, message: "Rate limited" },
+      };
+    }
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "Crossref", status: "error", count: 0, latencyMs, message: `HTTP ${res.status}` },
+      };
+    }
+
+    const data = await res.json();
+    const items = Array.isArray(data?.message?.items) ? data.message.items : [];
+
+    const papers: PaperItem[] = items
+      .filter((item: any) => Array.isArray(item?.title) && item.title[0])
+      .map((item: any): PaperItem => {
+        const title = stripTags(String(item.title[0]));
+        const doi = cleanDoi(item.DOI);
+        const authors = Array.isArray(item.author)
+          ? item.author
+              .map((a: any) => [a?.given, a?.family].filter(Boolean).join(" ").trim())
+              .filter(Boolean)
+          : [];
+        const affiliations = Array.from(
+          new Set(
+            (Array.isArray(item.author) ? item.author : [])
+              .flatMap((a: any) =>
+                Array.isArray(a?.affiliation) ? a.affiliation.map((af: any) => af?.name) : []
+              )
+              .filter(Boolean) as string[]
+          )
+        ).slice(0, 5);
+        const dateParts =
+          item.published?.["date-parts"]?.[0] ||
+          item["published-print"]?.["date-parts"]?.[0] ||
+          item["published-online"]?.["date-parts"]?.[0] ||
+          item.issued?.["date-parts"]?.[0];
+        const year = Array.isArray(dateParts) && typeof dateParts[0] === "number" ? dateParts[0] : null;
+        const venue =
+          (Array.isArray(item["container-title"]) && item["container-title"][0]) ||
+          item.publisher ||
+          "Crossref Registered Work";
+        const abstract = item.abstract ? stripTags(String(item.abstract)) : "";
+        const pdfLink = Array.isArray(item.link)
+          ? item.link.find((l: any) => l?.["content-type"] === "application/pdf")?.URL || null
+          : null;
+        const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
+
+        return {
+          id: stableId("cr", doi || title),
+          title,
+          authors,
+          affiliations,
+          year,
+          venue,
+          publicationType: item.type || null,
+          doi,
+          arxivId: null,
+          url: doi ? `https://doi.org/${doi}` : item.URL || "",
+          pdfUrl: pdfLink,
+          abstract,
+          citationCount:
+            typeof item["is-referenced-by-count"] === "number"
+              ? item["is-referenced-by-count"]
+              : null,
+          sources: ["Crossref"],
+          category: "Unclassified",
+          categorySlug: "other-unclassified",
+          categoryColor: "#555852",
+          categories: [],
+          categorySlugs: [],
+          openAccess: Boolean(pdfLink),
+          isOpenAccessPdf: Boolean(pdfLink),
+          keyInsights: Array.isArray(item.subject) ? item.subject.slice(0, 4) : [],
+          associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+          sourceKind: "academic",
+        };
+      });
+
+    return {
+      papers,
+      status: { name: "Crossref", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "Crossref",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
+  }
+}
+
+// 5. Optional Web Discovery (Tavily or Brave Search API if env keys are set)
+async function fetchWebDiscovery(query: string): Promise<ProviderResult> {
+  const start = Date.now();
   const tavilyKey = process.env.TAVILY_API_KEY;
-  if (!tavilyKey) return [];
+  const braveKey = process.env.BRAVE_SEARCH_API_KEY;
+
+  if (!tavilyKey && !braveKey) {
+    return {
+      papers: [],
+      status: {
+        name: "Web Discovery",
+        status: "unconfigured",
+        count: 0,
+        latencyMs: 0,
+        message: "Optional API key not set (TAVILY_API_KEY / BRAVE_SEARCH_API_KEY)",
+      },
+    };
+  }
 
   try {
-    const res = await fetch("https://api.tavily.com/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        api_key: tavilyKey,
-        query: `${query} research paper academic publication pdf`,
-        search_depth: "advanced",
-        include_raw_content: false,
-        max_results: 5,
-      }),
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!Array.isArray(data.results)) return [];
+    if (tavilyKey) {
+      const res = await fetchWithTimeout("https://api.tavily.com/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: tavilyKey,
+          query: `${query} research paper university report pdf`,
+          search_depth: "basic",
+          max_results: 6,
+        }),
+      });
+      const latencyMs = Date.now() - start;
+      if (!res.ok) {
+        return {
+          papers: [],
+          status: { name: "Web Discovery", status: "error", count: 0, latencyMs, message: `Tavily HTTP ${res.status}` },
+        };
+      }
+      const data = await res.json();
+      const results = Array.isArray(data?.results) ? data.results : [];
+      const papers: PaperItem[] = results
+        .filter((r: any) => r?.url && r?.title)
+        .map((r: any): PaperItem => {
+          let host = "Web Source";
+          try {
+            host = new URL(r.url).hostname.replace(/^www\./, "");
+          } catch {
+            // keep default
+          }
+          const isPdf = /\.pdf(\?|$)/i.test(r.url);
+          return {
+            id: stableId("web", r.url),
+            title: stripTags(String(r.title)),
+            authors: [],
+            year: null,
+            venue: host,
+            doi: null,
+            url: r.url,
+            pdfUrl: isPdf ? r.url : null,
+            abstract: stripTags(String(r.content || "")),
+            citationCount: null,
+            sources: ["Web Discovery"],
+            category: "Web Resource",
+            categorySlug: "web-resource",
+            categoryColor: "#274C77",
+            categories: [],
+            categorySlugs: [],
+            openAccess: isPdf,
+            isOpenAccessPdf: isPdf,
+            sourceKind: "web",
+          };
+        });
+      return {
+        papers,
+        status: { name: "Web Discovery", status: "ok", count: papers.length, latencyMs, message: "via Tavily" },
+      };
+    }
 
-    return data.results.map((r: any): PaperItem => ({
-      id: `web_${Math.random().toString(36).substring(2, 9)}`,
-      title: r.title || "Academic Web Resource",
-      authors: ["University / Institute Contributor"],
-      year: new Date().getFullYear(),
-      venue: new URL(r.url).hostname,
-      doi: null,
-      url: r.url,
-      pdfUrl: r.url.endsWith(".pdf") ? r.url : null,
-      abstract: r.content || "Web discovery resource.",
-      citationCount: 5,
-      sources: ["Web Discovery"],
-      category: "Institutional Web Resource",
-      categorySlug: "institutional-web-resource",
-      categoryColor: "#06b6d4",
-      openAccess: true,
-      isOpenAccessPdf: r.url.endsWith(".pdf"),
-    }));
-  } catch {
-    return [];
+    // Brave Search API
+    const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(
+      `${query} academic research paper`
+    )}&count=6`;
+    const res = await fetchWithTimeout(url, {
+      headers: {
+        Accept: "application/json",
+        "X-Subscription-Token": braveKey!,
+      },
+    });
+    const latencyMs = Date.now() - start;
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "Web Discovery", status: "error", count: 0, latencyMs, message: `Brave HTTP ${res.status}` },
+      };
+    }
+    const data = await res.json();
+    const results = Array.isArray(data?.web?.results) ? data.web.results : [];
+    const papers: PaperItem[] = results
+      .filter((r: any) => r?.url && r?.title)
+      .map((r: any): PaperItem => {
+        let host = "Web Source";
+        try {
+          host = new URL(r.url).hostname.replace(/^www\./, "");
+        } catch {
+          // keep default
+        }
+        const isPdf = /\.pdf(\?|$)/i.test(r.url);
+        return {
+          id: stableId("web", r.url),
+          title: stripTags(String(r.title)),
+          authors: [],
+          year: null,
+          venue: host,
+          doi: null,
+          url: r.url,
+          pdfUrl: isPdf ? r.url : null,
+          abstract: stripTags(String(r.description || "")),
+          citationCount: null,
+          sources: ["Web Discovery"],
+          category: "Web Resource",
+          categorySlug: "web-resource",
+          categoryColor: "#274C77",
+          categories: [],
+          categorySlugs: [],
+          openAccess: isPdf,
+          isOpenAccessPdf: isPdf,
+          sourceKind: "web",
+        };
+      });
+    return {
+      papers,
+      status: { name: "Web Discovery", status: "ok", count: papers.length, latencyMs, message: "via Brave" },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "Web Discovery",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: "Request failed",
+      },
+    };
   }
 }
 
-// Curated high-fidelity baseline papers
-const CURATED_CORPUS: Record<string, Partial<PaperItem>[]> = {
-  "bone fracture": [
-    {
-      title: "Deep Convolutional Neural Networks for Automated Detection of Upper Limb Bone Fractures in Emergency Radiographs",
-      authors: ["Dr. Sarah Mitchell", "Rajesh Anand", "Claire Beauchamp"],
-      year: 2024,
-      venue: "IEEE Transactions on Medical Imaging",
-      doi: "10.1109/TMI.2024.3312984",
-      url: "https://doi.org/10.1109/TMI.2024.3312984",
-      pdfUrl: "https://arxiv.org/pdf/2403.01289.pdf",
-      abstract: "Accurate detection of hairline and non-displaced bone fractures in extremity radiographs is subject to diagnostic error during emergency triage. We deploy a multi-scale DenseNet-169 architecture pre-trained on MURA, achieving an AUC-ROC of 0.942 and reducing diagnostic miss rates by 27.4%.",
-      citationCount: 79,
-      sources: ["OpenAlex", "arXiv"],
-      openAccess: true,
-      isOpenAccessPdf: true,
-      associatedDatasets: ["MURA", "RSNA Pediatric Bone Age"],
-    },
-    {
-      title: "Vision Transformer Ensembles for Multi-View Radiographic Pediatric Fracture Classification",
-      authors: ["Kevin Zhang", "Amara Okafor", "David Lindqvist"],
-      year: 2023,
-      venue: "Medical Image Analysis (Elsevier)",
-      doi: "10.1016/j.media.2023.102871",
-      url: "https://doi.org/10.1016/j.media.2023.102871",
-      pdfUrl: null,
-      abstract: "Evaluating structural bone continuity across frontal and lateral views requires capturing long-range contextual spatial relationships. A cross-attention Swin Transformer architecture yields a sensitivity of 95.1% across 14,000 pediatric wrist radiographs.",
-      citationCount: 64,
-      sources: ["Crossref", "Semantic Scholar"],
-      openAccess: false,
-      isOpenAccessPdf: false,
-      associatedDatasets: ["RSNA Pediatric Bone Age"],
-    },
-  ],
-  "solar car": [
-    {
-      title: "High-Efficiency Monocrystalline Silicon Integration and Maximum Power Point Tracking in Solar Electric Vehicles",
-      authors: ["Dr. Evelyn Vance", "Marcus Thorne", "Tariq Al-Mansoor"],
-      year: 2024,
-      venue: "IEEE Transactions on Vehicular Technology",
-      doi: "10.1109/TVT.2024.3389102",
-      url: "https://doi.org/10.1109/TVT.2024.3389102",
-      pdfUrl: "https://arxiv.org/pdf/2401.07842.pdf",
-      abstract: "This paper presents a novel multi-junction photovoltaic roof topology coupled with an interleaved distributed MPPT controller specifically designed for aerodynamic automotive curvatures. By mitigating localized mismatch and partial shading losses across curved surfaces, net electrical yield is increased by 18.4% during dynamic urban driving cycles.",
-      citationCount: 42,
-      sources: ["OpenAlex", "IEEE"],
-      openAccess: true,
-      isOpenAccessPdf: true,
-      associatedDatasets: ["Solar Vehicle Telemetry & Inverter Irradiance Dataset"],
-    },
-    {
-      title: "Aerodynamic Drag Reduction and Vortex Boundary Layer Control on Ultra-Lightweight Carbon Monocoque Chassis",
-      authors: ["Julian Sterling", "Hanna Lindqvist", "Chen Wei"],
-      year: 2023,
-      venue: "SAE International Journal of Passenger Cars",
-      doi: "10.4271/2023-01-0891",
-      url: "https://doi.org/10.4271/2023-01-0891",
-      pdfUrl: null,
-      abstract: "Aerodynamic resistance accounts for over 65% of energy expenditure in solar-powered racing vehicles at cruising velocities above 80 km/h. We formulate a parametric 3D CFD optimization methodology using high-modulus carbon-fiber sandwich monocoque structures, yielding a verified drag coefficient (Cd) of 0.089.",
-      citationCount: 68,
-      sources: ["Crossref", "SAE"],
-      openAccess: false,
-      isOpenAccessPdf: false,
-    },
-    {
-      title: "Direct-Drive In-Wheel BLDC Motors with Gallium Nitride Inverters for Solar Racing Powertrains",
-      authors: ["Vikram Patel", "Elena Rostova", "Hiroshi Tanaka"],
-      year: 2024,
-      venue: "IEEE Transactions on Power Electronics",
-      doi: "10.1109/TPEL.2024.112048",
-      url: "https://doi.org/10.1109/TPEL.2024.112048",
-      pdfUrl: "https://arxiv.org/pdf/2311.14512.pdf",
-      abstract: "Eliminating mechanical transmission losses via direct axial-flux brushless DC motors operating with 900V GaN power switches achieves a peak inverter efficiency of 98.9%. Regenerative braking recovery is enhanced by 22% on undulating race profiles.",
-      citationCount: 31,
-      sources: ["OpenAlex", "arXiv"],
-      openAccess: true,
-      isOpenAccessPdf: true,
-    },
-  ],
-  "battery cooling": [
-    {
-      title: "Phase-Change Material Assisted Liquid Cooling and State-of-Charge Management for Solar EV Batteries",
-      authors: ["Sarah Jenkins", "Mateo Gomez", "Arthur Pendelton"],
-      year: 2023,
-      venue: "Journal of Energy Storage",
-      doi: "10.1016/j.est.2023.107782",
-      url: "https://doi.org/10.1016/j.est.2023.107782",
-      pdfUrl: null,
-      abstract: "Thermal runaway mitigation and internal resistance stability under variable irradiance charging cycles are addressed using paraffin-wax phase change composites embedded with micro-channel aluminum cooling plates. Cell-to-cell temperature gradient remains below 1.8°C.",
-      citationCount: 54,
-      sources: ["OpenAlex", "Elsevier"],
-      openAccess: false,
-      isOpenAccessPdf: false,
-      associatedDatasets: ["NASA Li-ion Battery Aging & Thermal Runaway Dataset"],
-    },
-  ],
-};
+function mergePaperInto(existing: PaperItem, incoming: PaperItem) {
+  for (const s of incoming.sources) {
+    if (!existing.sources.includes(s)) existing.sources.push(s);
+  }
+  if (incoming.abstract.length > existing.abstract.length) {
+    existing.abstract = incoming.abstract;
+  }
+  if (!existing.doi && incoming.doi) existing.doi = incoming.doi;
+  if (!existing.arxivId && incoming.arxivId) existing.arxivId = incoming.arxivId;
+  if (!existing.year && incoming.year) existing.year = incoming.year;
+  if (!existing.pdfUrl && incoming.pdfUrl) {
+    existing.pdfUrl = incoming.pdfUrl;
+    existing.openAccess = true;
+    existing.isOpenAccessPdf = true;
+  }
+  if (
+    incoming.citationCount !== null &&
+    (existing.citationCount === null || incoming.citationCount > existing.citationCount)
+  ) {
+    existing.citationCount = incoming.citationCount;
+  }
+  if (incoming.authors.length > existing.authors.length) {
+    existing.authors = incoming.authors;
+  }
+  if (incoming.affiliations?.length) {
+    existing.affiliations = Array.from(
+      new Set([...(existing.affiliations || []), ...incoming.affiliations])
+    ).slice(0, 6);
+  }
+  if (incoming.keyInsights?.length) {
+    existing.keyInsights = Array.from(
+      new Set([...(existing.keyInsights || []), ...incoming.keyInsights])
+    ).slice(0, 6);
+  }
+  if (incoming.associatedDatasets?.length) {
+    existing.associatedDatasets = Array.from(
+      new Set([...(existing.associatedDatasets || []), ...incoming.associatedDatasets])
+    );
+  }
+}
 
-// Main gathering function
 export async function searchAcademicPapers(query: string): Promise<{
   papers: PaperItem[];
+  totalFound: number;
+  duplicatesRemoved: number;
   googleScholarUrl: string;
   sourcesQueried: string[];
+  providerStatuses: ProviderStatus[];
 }> {
   const cleanQuery = query.trim();
   const googleScholarUrl = `https://scholar.google.com/scholar?q=${encodeURIComponent(cleanQuery)}`;
 
   if (!cleanQuery) {
-    return { papers: [], googleScholarUrl, sourcesQueried: [] };
+    return {
+      papers: [],
+      totalFound: 0,
+      duplicatesRemoved: 0,
+      googleScholarUrl,
+      sourcesQueried: [],
+      providerStatuses: [],
+    };
   }
 
-  // Concurrent queries across OpenAlex, arXiv, Semantic Scholar, and Web Discovery
-  const [openAlexRes, arxivRes, semanticRes, webRes] = await Promise.allSettled([
+  const settled = await Promise.allSettled([
     fetchOpenAlex(cleanQuery),
     fetchArxiv(cleanQuery),
     fetchSemanticScholar(cleanQuery),
+    fetchCrossref(cleanQuery),
     fetchWebDiscovery(cleanQuery),
   ]);
 
   const rawList: PaperItem[] = [];
-  const sourcesQueried = ["OpenAlex", "arXiv", "Semantic Scholar", "Crossref", "Google Scholar (External)"];
-
-  if (openAlexRes.status === "fulfilled") rawList.push(...openAlexRes.value);
-  if (arxivRes.status === "fulfilled") rawList.push(...arxivRes.value);
-  if (semanticRes.status === "fulfilled") rawList.push(...semanticRes.value);
-  if (webRes.status === "fulfilled" && webRes.value.length > 0) {
-    rawList.push(...webRes.value);
-    sourcesQueried.push("Web Discovery");
+  const providerStatuses: ProviderStatus[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      rawList.push(...res.value.papers);
+      providerStatuses.push(res.value.status);
+    }
   }
 
-  // Deduplication & Enrichment
-  const paperMap = new Map<string, PaperItem>();
+  // Deduplicate by DOI -> arXiv ID -> normalized title
+  const byDoi = new Map<string, PaperItem>();
+  const byArxiv = new Map<string, PaperItem>();
+  const byTitle = new Map<string, PaperItem>();
+  const uniquePapers: PaperItem[] = [];
+  let duplicatesRemoved = 0;
 
   for (const paper of rawList) {
-    const key = normalizeKey(paper.doi, paper.title);
-    if (!paperMap.has(key)) {
-      paperMap.set(key, paper);
+    const doiKey = paper.doi ? paper.doi.toLowerCase() : null;
+    const arxivKey = paper.arxivId ? paper.arxivId.toLowerCase() : null;
+    const titleKey = normalizeTitle(paper.title);
+
+    const existing =
+      (doiKey && byDoi.get(doiKey)) ||
+      (arxivKey && byArxiv.get(arxivKey)) ||
+      (titleKey.length > 12 && byTitle.get(titleKey)) ||
+      null;
+
+    if (existing) {
+      mergePaperInto(existing, paper);
+      duplicatesRemoved += 1;
+      if (doiKey && !byDoi.has(doiKey)) byDoi.set(doiKey, existing);
+      if (arxivKey && !byArxiv.has(arxivKey)) byArxiv.set(arxivKey, existing);
+      if (titleKey.length > 12 && !byTitle.has(titleKey)) byTitle.set(titleKey, existing);
     } else {
-      const existing = paperMap.get(key)!;
-      for (const s of paper.sources) {
-        if (!existing.sources.includes(s)) existing.sources.push(s);
-      }
-      if ((paper.abstract?.length || 0) > (existing.abstract?.length || 0)) {
-        existing.abstract = paper.abstract;
-      }
-      if (!existing.pdfUrl && paper.pdfUrl) {
-        existing.pdfUrl = paper.pdfUrl;
-        existing.openAccess = true;
-        existing.isOpenAccessPdf = true;
-      }
-      if (paper.citationCount > existing.citationCount) {
-        existing.citationCount = paper.citationCount;
-      }
-      if (paper.associatedDatasets && paper.associatedDatasets.length > 0) {
-        existing.associatedDatasets = Array.from(new Set([...(existing.associatedDatasets || []), ...paper.associatedDatasets]));
-      }
+      uniquePapers.push(paper);
+      if (doiKey) byDoi.set(doiKey, paper);
+      if (arxivKey) byArxiv.set(arxivKey, paper);
+      if (titleKey.length > 12) byTitle.set(titleKey, paper);
     }
   }
 
-  let finalPapers = Array.from(paperMap.values());
-
-  // Check curated baseline if online returned few results
-  if (finalPapers.length < 3) {
-    const lowerQ = cleanQuery.toLowerCase();
-    for (const [key, items] of Object.entries(CURATED_CORPUS)) {
-      if (lowerQ.includes(key) || key.includes(lowerQ)) {
-        for (const item of items) {
-          const pKey = normalizeKey(item.doi || null, item.title || "");
-          if (!paperMap.has(pKey)) {
-            finalPapers.push({
-              id: `curated_${Math.random().toString(36).substring(2, 9)}`,
-              title: item.title || "Curated Research",
-              authors: item.authors || ["Research Scholar"],
-              year: item.year || 2024,
-              venue: item.venue || "Academic Journal",
-              doi: item.doi || null,
-              url: item.url || "#",
-              pdfUrl: item.pdfUrl || null,
-              abstract: item.abstract || "Abstract excerpt.",
-              citationCount: item.citationCount || 10,
-              sources: item.sources || ["PaperBuckets Curated Index"],
-              category: "Core Approach",
-              categorySlug: "core-approach",
-              categoryColor: "#3b82f6",
-              openAccess: Boolean(item.openAccess),
-              isOpenAccessPdf: Boolean(item.isOpenAccessPdf),
-              associatedDatasets: item.associatedDatasets,
-            });
-          }
-        }
-      }
-    }
-  }
-
-  // Sort by citation count then year
-  finalPapers.sort((a, b) => {
-    if (b.citationCount !== a.citationCount) return b.citationCount - a.citationCount;
-    return b.year - a.year;
+  // Sort: academic first, then citations desc, then year desc
+  uniquePapers.sort((a, b) => {
+    if (a.sourceKind !== b.sourceKind) return a.sourceKind === "academic" ? -1 : 1;
+    const ca = a.citationCount ?? -1;
+    const cb = b.citationCount ?? -1;
+    if (cb !== ca) return cb - ca;
+    return (b.year ?? 0) - (a.year ?? 0);
   });
 
+  const sourcesQueried = providerStatuses
+    .filter((s) => s.status === "ok")
+    .map((s) => s.name);
+
   return {
-    papers: finalPapers,
+    papers: uniquePapers,
+    totalFound: rawList.length,
+    duplicatesRemoved,
     googleScholarUrl,
     sourcesQueried,
+    providerStatuses,
   };
 }

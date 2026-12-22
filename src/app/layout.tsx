@@ -1,45 +1,53 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import AppProvider from "@/components/AppProvider";
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://paperbuckets.vercel.app";
+const rawSiteUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const siteUrl = rawSiteUrl.startsWith("http") ? rawSiteUrl : "http://localhost:3000";
+const gscToken = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "";
+const hasRealGsc = Boolean(
+  gscToken && !gscToken.includes("placeholder") && !gscToken.includes("REPLACE")
+);
+
+export const viewport: Viewport = {
+  themeColor: "#f6f3ec",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "PaperBuckets — Deep-Research Discovery & Approach Segregation",
+  title: {
+    default: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
+    template: "%s · PaperBuckets",
+  },
   description:
-    "PaperBuckets is a free, deep-research discovery and paper reading platform for any topic. Gathers academic papers across open scientific databases, automatically segregates them into clear sub-approach categories, provides an in-app reader with open-access PDFs, and generates structured 3-point summaries.",
+    "PaperBuckets is a free deep-research workspace that gathers academic papers from OpenAlex, arXiv, Semantic Scholar, and Crossref, organizes literature into dynamic sub-approach buckets, links real ML datasets, and offers in-app reading with grounded summaries.",
   keywords: [
     "PaperBuckets",
-    "academic research",
-    "paper discovery",
-    "approach segregation",
-    "scientific papers",
-    "open access pdf reader",
-    "research summarizer",
-    "solar car research",
-    "battery cooling papers",
+    "academic research search",
+    "research paper discovery",
+    "sub-approach categorization",
+    "open access PDF reader",
+    "machine learning datasets",
+    "scientific literature workspace",
   ],
-  authors: [{ name: "PaperBuckets Team" }],
-  creator: "PaperBuckets",
-  publisher: "PaperBuckets",
+  authors: [{ name: "PaperBuckets" }],
   robots: {
     index: true,
     follow: true,
     googleBot: {
       index: true,
       follow: true,
-      "max-video-preview": -1,
       "max-image-preview": "large",
       "max-snippet": -1,
     },
   },
-  alternates: {
-    canonical: siteUrl,
-  },
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "PaperBuckets — Deep-Research Discovery & Approach Segregation",
+    title: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
     description:
-      "Explore any scientific or engineering field on PaperBuckets. Automatically separates literature into distinct sub-approach categories with instant in-app reading and cached summaries.",
+      "Search any academic or engineering field across open indices, segregate literature into sub-approaches, explore real datasets, and read papers clearly in one workspace.",
     url: siteUrl,
     siteName: "PaperBuckets",
     locale: "en_US",
@@ -47,37 +55,33 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "PaperBuckets — Deep-Research Discovery & Approach Segregation",
+    title: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
     description:
-      "Free scientific paper discovery and sub-approach segregation web platform. Instant in-app PDF reader and structured takeaways.",
+      "Free multi-source academic paper discovery, dynamic approach buckets, and real ML dataset exploration.",
   },
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const gscCode = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "";
-
+}: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
-        {/* Canonical link */}
-        <link rel="canonical" href={siteUrl} />
-
-        {/* 
-          GOOGLE SEARCH CONSOLE VERIFICATION:
-          Replace the content attribute with your verification string from Google Search Console,
-          or configure NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION in your .env.local file.
-        */}
-        <meta
-          name="google-site-verification"
-          content={gscCode || "REPLACE_WITH_YOUR_GOOGLE_SEARCH_CONSOLE_VERIFICATION_CODE"}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         />
+        {/*
+          GOOGLE SEARCH CONSOLE VERIFICATION
+          Set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION in your environment with the token from
+          Google Search Console to emit the verification meta tag automatically.
+        */}
+        {hasRealGsc && <meta name="google-site-verification" content={gscToken} />}
       </head>
-      <body className="min-h-screen bg-[#090d16] text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
-        {children}
+      <body className="paper-grain min-h-screen bg-paper text-ink antialiased selection:bg-vermilion selection:text-white">
+        <AppProvider>{children}</AppProvider>
       </body>
     </html>
   );

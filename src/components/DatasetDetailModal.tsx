@@ -1,206 +1,198 @@
 "use client";
 
 import React from "react";
-import { DatasetItem } from "@/lib/types";
-import {
-  X,
-  ExternalLink,
-  Download,
-  Bookmark,
-  Check,
-  Brain,
-  Cpu,
-  Layers,
-  FileSpreadsheet,
-  ShieldCheck,
-  Sparkles,
-  Info,
-} from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X, ExternalLink, Download, Bookmark, Check, AlertCircle } from "lucide-react";
+import type { DatasetItem } from "@/lib/types";
 
 interface DatasetDetailModalProps {
   dataset: DatasetItem | null;
   onClose: () => void;
-  onSaveDataset: (dataset: DatasetItem) => void;
-  isSaved?: boolean;
+  onToggleSave: (dataset: DatasetItem) => void;
+  isSaved: boolean;
 }
 
 export default function DatasetDetailModal({
   dataset,
   onClose,
-  onSaveDataset,
-  isSaved = false,
+  onToggleSave,
+  isSaved,
 }: DatasetDetailModalProps) {
-  if (!dataset) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0c1222] shadow-2xl">
-        {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 bg-[#090d16] px-5 py-4">
-          <div className="flex items-center space-x-3 overflow-hidden">
-            <span
-              className="inline-flex shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
-              style={{
-                backgroundColor: `${dataset.categoryColor}20`,
-                color: dataset.categoryColor,
-              }}
-            >
-              {dataset.source}
-            </span>
-            <h2 className="truncate text-base sm:text-lg font-bold text-slate-100 max-w-xl">
-              {dataset.name}
-            </h2>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => onSaveDataset(dataset)}
-              className={`flex items-center space-x-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                isSaved
-                  ? "bg-purple-600/20 text-purple-400 border border-purple-500/30"
-                  : "bg-slate-800 text-slate-300 hover:text-white"
-              }`}
-            >
-              {isSaved ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
-              <span>{isSaved ? "Saved" : "Save Dataset"}</span>
-            </button>
-
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Modal Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
-          {/* Section 1: Overview */}
-          <div className="rounded-xl border border-slate-800 bg-[#0f172a] p-5 sm:p-6 space-y-3">
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-purple-400">
-              <Info className="h-4 w-4" />
-              <span>1. Dataset Overview & Context</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-              {dataset.name}
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-300">
-              {dataset.description}
-            </p>
-            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-800/80 text-xs text-slate-400">
-              <span><strong>Creator / Team:</strong> {dataset.creator}</span>
-              <span>•</span>
-              <span><strong>Hosting Source:</strong> {dataset.source}</span>
-              <span>•</span>
-              <span><strong>License:</strong> {dataset.license}</span>
-            </div>
-          </div>
-
-          {/* Section 2: Technical Specifications & Data Information */}
-          <div className="rounded-xl border border-slate-800 bg-[#0f172a] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-blue-400">
-              <FileSpreadsheet className="h-4 w-4" />
-              <span>2. Dataset Information & Feature Dimensions</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="rounded-lg bg-slate-900/80 p-3 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">Data Type</span>
-                <span className="text-slate-200 font-semibold">{dataset.dataType}</span>
+    <AnimatePresence>
+      {dataset && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/70 p-3 backdrop-blur-[2px] sm:p-5"
+          onClick={onClose}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Details for dataset ${dataset.name}`}
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 20, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-ink bg-paper text-ink shadow-2xl"
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4 border-b border-ink bg-plate px-6 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="border px-2 py-0.5 font-mono text-[10px]"
+                    style={{ borderColor: dataset.categoryColor, color: dataset.categoryColor }}
+                  >
+                    {dataset.source}
+                  </span>
+                  <span className="bg-ledger px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                    {dataset.domain}
+                  </span>
+                </div>
+                <h2 className="mt-2 font-display text-2xl leading-snug sm:text-3xl">
+                  {dataset.name}
+                </h2>
               </div>
-              <div className="rounded-lg bg-slate-900/80 p-3 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">Primary ML Task</span>
-                <span className="text-slate-200 font-semibold">{dataset.mlTask}</span>
-              </div>
-              <div className="rounded-lg bg-slate-900/80 p-3 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">Samples / Rows</span>
-                <span className="text-slate-200 font-semibold">{dataset.samplesCount || "Verified records"}</span>
-              </div>
-              <div className="rounded-lg bg-slate-900/80 p-3 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">File Formats</span>
-                <span className="text-slate-200 font-semibold">{dataset.fileFormats.join(", ")}</span>
-              </div>
-            </div>
-
-            {dataset.classes && (
-              <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800 text-xs text-slate-300">
-                <span className="text-slate-400 font-bold block mb-1">Target Classes & Labels:</span>
-                <p>{dataset.classes}</p>
-              </div>
-            )}
-          </div>
-
-          {/* Section 3: ML Suitability & Recommended Modeling */}
-          <div className="rounded-xl border border-purple-500/30 bg-purple-950/20 p-5 sm:p-6 space-y-4">
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-purple-300">
-              <Sparkles className="h-4 w-4 text-purple-400" />
-              <span>3. Machine Learning / Deep Learning Suitability</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="space-y-1">
-                <span className="font-bold text-purple-300 block">Recommended Architecture / Models:</span>
-                <p className="text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-                  {dataset.mlSuitability.cvOrNlp}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-bold text-purple-300 block">Optimal Task Fit & Goal:</span>
-                <p className="text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-                  {dataset.mlSuitability.taskFit}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-bold text-purple-300 block">Training & Loss Formulation:</span>
-                <p className="text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-                  {dataset.mlSuitability.trainingApplication}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-bold text-purple-300 block">Evaluation Metrics to Track:</span>
-                <p className="text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800 font-mono">
-                  {dataset.mlSuitability.evaluationMetrics}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Footer Links */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-[#090d16] px-5 py-4">
-          <div className="text-xs text-slate-400">
-            <span>Verified repository record from <strong>{dataset.source}</strong></span>
-          </div>
-
-          <div className="flex items-center space-x-3">
-            {dataset.downloadUrl && (
-              <a
-                href={dataset.downloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center space-x-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/50 hover:text-white transition"
+              <button
+                type="button"
+                onClick={onClose}
+                className="shrink-0 border border-rule p-1.5 text-ink-muted hover:border-ink hover:text-ink"
+                aria-label="Close dataset details"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Direct Download</span>
-              </a>
-            )}
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-            <a
-              href={dataset.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center space-x-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-purple-600/30 hover:bg-purple-500 transition"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Open on {dataset.source}</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+            {/* Body */}
+            <div className="flex-1 space-y-6 overflow-y-auto p-6">
+              <div>
+                <h3 className="meta-label mb-2 text-ink-muted">Overview (Repository Record)</h3>
+                <p className="measure text-sm leading-relaxed text-ink">{dataset.description}</p>
+              </div>
+
+              <div className="border-y border-rule py-4">
+                <h3 className="meta-label mb-3 text-ink-muted">Verified Metadata</h3>
+                <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <dt className="text-ink-muted">Creator</dt>
+                    <dd className="mt-0.5 font-medium text-ink">{dataset.creator}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Modality</dt>
+                    <dd className="mt-0.5 font-mono font-medium text-ink">{dataset.dataType}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Task</dt>
+                    <dd className="mt-0.5 font-mono font-medium text-ink">{dataset.mlTask}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Samples / Files</dt>
+                    <dd className="mt-0.5 font-mono text-ink">{dataset.samplesCount || "Not reported"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Features / Classes</dt>
+                    <dd className="mt-0.5 font-mono text-ink">
+                      {[dataset.featuresCount, dataset.classes].filter(Boolean).join(" · ") || "Not reported"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Size</dt>
+                    <dd className="mt-0.5 font-mono text-ink">{dataset.size || "Not reported"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Formats</dt>
+                    <dd className="mt-0.5 font-mono text-ink">{dataset.fileFormats.join(", ")}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">License</dt>
+                    <dd className="mt-0.5 font-mono text-ink">{dataset.license}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-muted">Updated</dt>
+                    <dd className="mt-0.5 font-mono tabular-nums text-ink">{dataset.updatedAt || "Not reported"}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              {dataset.authNote && (
+                <div className="flex items-start gap-2 border border-ochre/60 bg-[#f6efe2] p-3 text-xs text-[#69440d]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{dataset.authNote}</span>
+                </div>
+              )}
+
+              {/* Clearly separated inferred ML suggestions */}
+              <div className="border border-ink bg-ledger p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="meta-label text-vermilion">ML Suitability Suggestions</span>
+                  <span className="border border-rule bg-plate px-2 py-0.5 font-mono text-[9px] uppercase text-ink-muted">
+                    Heuristic Guidance · Verify on repo
+                  </span>
+                </div>
+                <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+                  <div>
+                    <dt className="font-semibold text-ink">Task Fit</dt>
+                    <dd className="mt-1 leading-relaxed text-ink-muted">{dataset.mlSuitability.taskFit}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-ink">Candidate Architectures</dt>
+                    <dd className="mt-1 font-mono text-ink">{dataset.mlSuitability.recommendedModels}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-ink">Training Strategy</dt>
+                    <dd className="mt-1 leading-relaxed text-ink-muted">{dataset.mlSuitability.trainingApplication}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-ink">Evaluation Metrics</dt>
+                    <dd className="mt-1 font-mono text-ink">{dataset.mlSuitability.evaluationMetrics}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink bg-ledger px-6 py-4">
+              <button
+                type="button"
+                onClick={() => onToggleSave(dataset)}
+                className={`inline-flex items-center gap-1.5 border px-3.5 py-2 text-xs font-medium ${
+                  isSaved
+                    ? "border-teal bg-teal-soft text-teal"
+                    : "border-ink bg-plate text-ink hover:bg-ink hover:text-paper"
+                }`}
+              >
+                {isSaved ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                {isSaved ? "Saved" : "Save Dataset"}
+              </button>
+
+              <div className="flex flex-wrap gap-2">
+                {dataset.downloadUrl && (
+                  <a
+                    href={dataset.downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 border border-teal bg-teal-soft px-3.5 py-2 text-xs font-semibold text-teal hover:bg-teal hover:text-white"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download Page
+                  </a>
+                )}
+                <a
+                  href={dataset.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-wipe inline-flex items-center gap-1.5 border border-ink bg-ink px-4 py-2 text-xs font-semibold text-paper transition"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Open {dataset.source}
+                </a>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

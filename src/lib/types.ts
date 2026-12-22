@@ -1,22 +1,53 @@
+export type SourceProviderName =
+  | "OpenAlex"
+  | "Semantic Scholar"
+  | "arXiv"
+  | "Crossref"
+  | "Web Discovery";
+
+export type DatasetProviderName =
+  | "Hugging Face"
+  | "OpenML"
+  | "Zenodo"
+  | "Figshare"
+  | "Harvard Dataverse";
+
+export interface ProviderStatus {
+  name: string;
+  status: "ok" | "error" | "timeout" | "rate_limited" | "unconfigured";
+  count: number;
+  latencyMs: number;
+  message?: string;
+}
+
 export interface PaperItem {
   id: string;
   title: string;
   authors: string[];
-  year: number;
+  affiliations?: string[];
+  year: number | null;
+  publishedDate?: string | null;
   venue: string;
+  publicationType?: string | null;
   doi: string | null;
+  arxivId?: string | null;
   url: string;
   pdfUrl: string | null;
   abstract: string;
-  citationCount: number;
+  citationCount: number | null;
   sources: string[];
+  /** Primary bucket label */
   category: string;
   categorySlug: string;
   categoryColor: string;
+  /** Multi-bucket membership: a paper can belong to 1+ sub-approaches */
+  categories: string[];
+  categorySlugs: string[];
   openAccess: boolean;
   isOpenAccessPdf: boolean;
   keyInsights?: string[];
   associatedDatasets?: string[];
+  sourceKind: "academic" | "web";
 }
 
 export interface SubApproachBucket {
@@ -25,14 +56,17 @@ export interface SubApproachBucket {
   slug: string;
   description: string;
   color: string;
-  icon: string;
   paperCount: number;
   keywords: string[];
+  isFallback?: boolean;
+  method: "ai" | "heuristic";
 }
 
 export interface DetailedPaperSummary {
   paperId: string;
   sourceType: "abstract" | "full_text" | "extracted";
+  engine: "gemini" | "groq" | "extractive";
+  overview: string;
   background: string;
   problem: string;
   objectives: string;
@@ -61,26 +95,47 @@ export interface DatasetItem {
   id: string;
   name: string;
   description: string;
-  source: "Hugging Face" | "OpenML" | "Zenodo" | "Kaggle" | "UCI Repository";
+  source: DatasetProviderName | string;
   creator: string;
-  samplesCount?: string;
-  featuresCount?: string;
+  domain: string;
+  samplesCount?: string | null;
+  featuresCount?: string | null;
   fileFormats: string[];
-  dataType: "Image" | "Text" | "Tabular" | "Time-Series" | "Audio" | "Multimodal" | "Other";
-  mlTask: "Classification" | "Object Detection" | "Regression" | "NLP" | "Segmentation" | "Clustering" | "Forecasting" | "Other";
-  classes?: string;
+  dataType:
+    | "Image"
+    | "Text"
+    | "Tabular"
+    | "Time-Series"
+    | "Audio"
+    | "Multimodal"
+    | "Other";
+  mlTask:
+    | "Classification"
+    | "Object Detection"
+    | "Regression"
+    | "NLP"
+    | "Segmentation"
+    | "Clustering"
+    | "Forecasting"
+    | "Other";
+  classes?: string | null;
   license: string;
-  size?: string;
+  size?: string | null;
+  updatedAt?: string | null;
+  downloads?: number | null;
   url: string;
   downloadUrl?: string | null;
+  authNote?: string | null;
   mlSuitability: {
+    isInferred: true;
     taskFit: string;
-    cvOrNlp: string;
+    recommendedModels: string;
     trainingApplication: string;
     evaluationMetrics: string;
   };
   associatedPapers?: string[];
   category: string;
+  categoryId: string;
   categoryColor: string;
 }
 
@@ -89,7 +144,6 @@ export interface DatasetCategory {
   title: string;
   description: string;
   color: string;
-  icon: string;
   datasetCount: number;
 }
 
@@ -104,13 +158,16 @@ export interface SavedPaperRecord {
   paperId: string;
   title: string;
   authors: string;
-  year: number;
+  year: number | null;
   venue: string;
   doi: string | null;
   url: string;
   pdfUrl: string | null;
   category: string;
-  summary: string | null;
+  abstract: string;
+  citationCount: number | null;
+  sources: string[];
+  openAccess: boolean;
   createdAt: number;
 }
 
@@ -123,9 +180,31 @@ export interface SavedDatasetRecord {
   source: string;
   dataType: string;
   mlTask: string;
+  license: string;
   url: string;
   downloadUrl: string | null;
   createdAt: number;
+}
+
+export interface ResearchCollection {
+  id: string;
+  userId: string;
+  name: string;
+  description: string;
+  color: string;
+  itemCount: number;
+  paperIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PaperNote {
+  id: string;
+  userId: string;
+  paperId: string;
+  paperTitle: string;
+  content: string;
+  updatedAt: number;
 }
 
 export interface SearchHistoryItem {
@@ -138,14 +217,34 @@ export interface SearchHistoryItem {
   createdAt: number;
 }
 
+export interface TimelinePoint {
+  year: number;
+  count: number;
+  citations: number;
+}
+
+export interface ResearchInsights {
+  topKeywords: string[];
+  openAccessShare: number;
+  yearSpan: [number, number] | null;
+  dominantApproach: string | null;
+  timeline: TimelinePoint[];
+}
+
 export interface SearchResponse {
   query: string;
+  totalFound: number;
   totalCount: number;
+  duplicatesRemoved: number;
   buckets: SubApproachBucket[];
   papers: PaperItem[];
   sourcesQueried: string[];
+  providerStatuses: ProviderStatus[];
+  categorizationMethod: "ai" | "heuristic";
   googleScholarUrl: string;
   webResourcesCount: number;
+  insights: ResearchInsights;
+  cached: boolean;
   tookMs: number;
 }
 
@@ -155,5 +254,9 @@ export interface DatasetSearchResponse {
   categories: DatasetCategory[];
   datasets: DatasetItem[];
   sourcesQueried: string[];
+  providerStatuses: ProviderStatus[];
+  cached: boolean;
   tookMs: number;
 }
+
+export type CitationFormat = "bibtex" | "apa" | "ieee" | "mla" | "ris";

@@ -1,27 +1,38 @@
 import { NextResponse } from "next/server";
 import { getOrGenerateDetailedSummary } from "@/lib/summarizer";
+import { z } from "zod";
+
+const SummarySchema = z.object({
+  paperId: z.string().min(1).max(200),
+  title: z.string().min(1).max(600),
+  abstract: z.string().max(15000).optional(),
+  venue: z.string().max(300).optional(),
+  category: z.string().max(200).optional(),
+  pdfUrl: z.string().nullable().optional(),
+  forceRegenerate: z.boolean().optional(),
+});
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { paperId, title, abstract, venue, category, pdfUrl } = body;
-
-    if (!paperId || !title) {
-      return NextResponse.json({ error: "Paper ID and Title are required." }, { status: 400 });
+    const parsed = SummarySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid summary request payload." }, { status: 400 });
     }
 
     const summary = await getOrGenerateDetailedSummary({
-      paperId,
-      title,
-      abstract: abstract || "",
-      venue,
-      category,
-      pdfUrl,
+      paperId: parsed.data.paperId,
+      title: parsed.data.title,
+      abstract: parsed.data.abstract || "",
+      venue: parsed.data.venue,
+      category: parsed.data.category,
+      pdfUrl: parsed.data.pdfUrl,
+      forceRegenerate: parsed.data.forceRegenerate,
     });
 
     return NextResponse.json(summary);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Summary API error:", error);
-    return NextResponse.json({ error: "Failed to generate detailed paper summary." }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate paper summary." }, { status: 500 });
   }
 }

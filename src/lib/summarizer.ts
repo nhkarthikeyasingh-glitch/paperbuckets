@@ -8,165 +8,336 @@ interface SummarizeInput {
   venue?: string;
   category?: string;
   pdfUrl?: string | null;
+  forceRegenerate?: boolean;
 }
 
-// Deep heuristic extraction for all 14 structured sections
-function generateDetailed14Sections(title: string, abstract: string, venue?: string): DetailedPaperSummary {
-  const cleanAbs = (abstract || "").replace(/\s+/g, " ").trim();
-  const sentences = cleanAbs.split(/(?<=[.!?])\s+/).filter((s) => s.length > 15);
+const KNOWN_TOOLS = [
+  "YOLO", "YOLOv5", "YOLOv8", "CNN", "ResNet", "DenseNet", "EfficientNet", "U-Net",
+  "Transformer", "ViT", "Swin", "DETR", "BERT", "RoBERTa", "GPT", "LLaMA", "LSTM",
+  "GRU", "GNN", "SVM", "Random Forest", "XGBoost", "LightGBM", "Kalman Filter",
+  "Reinforcement Learning", "MPC", "PID", "Genetic Algorithm", "Particle Swarm",
+  "MATLAB", "Simulink", "PyTorch", "TensorFlow", "ANSYS", "COMSOL", "OpenFOAM",
+  "CFD", "Finite Element", "FEA", "Python", "GaN", "SiC", "MPPT", "BLDC", "PMSM",
+  "PCM", "LiFePO4", "Lithium-ion", "BMS",
+];
 
-  const findSentence = (keywords: string[], fallbackIdx: number): string => {
-    const match = sentences.find((s) => keywords.some((k) => s.toLowerCase().includes(k.toLowerCase())));
-    if (match) return match.trim();
-    if (sentences[fallbackIdx]) return sentences[fallbackIdx].trim();
-    return sentences[0] || `Analysis focusing on ${title}.`;
+function extractGroundedSummary(
+  paperId: string,
+  title: string,
+  abstract: string,
+  venue?: string
+): DetailedPaperSummary {
+  const cleanAbs = (abstract || "").replace(/\s+/g, " ").trim();
+  const hasRealAbstract = cleanAbs.length >= 60;
+  const sentences = hasRealAbstract
+    ? cleanAbs.split(/(?<=[.!?])\s+/).filter((s) => s.length > 18)
+    : [];
+
+  const used = new Set<string>();
+  const pickSentence = (keywords: string[], fallback?: string): string => {
+    const match = sentences.find(
+      (s) => !used.has(s) && keywords.some((k) => s.toLowerCase().includes(k))
+    );
+    if (match) {
+      used.add(match);
+      return match.trim();
+    }
+    if (fallback) return fallback;
+    const nextUnused = sentences.find((s) => !used.has(s));
+    if (nextUnused) {
+      used.add(nextUnused);
+      return nextUnused.trim();
+    }
+    return "Not reported in the available abstract metadata. Open the original paper for complete details.";
   };
 
-  const bgSentence = findSentence(["in recent years", "emerged as", "critical", "growing demand", "importance", "widely used", "applications"], 0);
-  const probSentence = findSentence(["however", "problem", "challenge", "bottleneck", "limited by", "suffers from", "drawback", "despite", "difficulty"], 1);
-  const objSentence = findSentence(["to address", "aims to", "purpose of", "objective", "in this work", "we investigate", "we propose"], 0);
-  const existSentence = findSentence(["conventional", "traditional", "existing methods", "prior work", "previously", "classical approaches"], 1);
-  const methodSentence = findSentence(["we present", "propose a", "methodology", "formulation", "framework consists of", "architecture based on", "developed a"], 2);
-  const findSentenceRaw = findSentence(["results show", "experiments demonstrate", "achieves", "yields", "improves by", "evaluated on", "outperforms", "%"], sentences.length - 1);
+  const detectedTools = KNOWN_TOOLS.filter((tool) =>
+    new RegExp(`\\b${tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(
+      `${title} ${cleanAbs}`
+    )
+  );
 
-  // Extracted tools & algorithms from title & abstract
-  const detectedTools: string[] = [];
-  const toolKeywords = [
-    "CNN", "ResNet", "Transformer", "DenseNet", "YOLO", "LSTM", "BERT", "GaN", "SiC", "CFD",
-    "Finite Element", "MATLAB", "PyTorch", "TensorFlow", "Kalman Filter", "Genetic Algorithm",
-    "Reinforcement Learning", "Phase Change Material", "BLDC Motor", "MPPT", "LiFePO4", "Python"
-  ];
-  for (const tk of toolKeywords) {
-    if (`${title} ${abstract}`.toLowerCase().includes(tk.toLowerCase())) {
-      detectedTools.push(tk);
-    }
-  }
-  if (detectedTools.length === 0) {
-    detectedTools.push("Parametric Numerical Simulation", "Empirical Benchmarking", "Iterative Solver");
-  }
+  // Extract explicit numeric metrics mentioned in the abstract only — never invent numbers!
+  const metricMatches = cleanAbs.match(
+    /\b\d+(?:\.\d+)?\s*(?:%|°C|K|W|kW|MW|Wh|kWh|V|mV|A|mA|Hz|kHz|MHz|GHz|ms|s|FPS|km\/h|mAP|AUC|F1|dB|nm|mm|cm)\b/gi
+  );
+  const metricsNote =
+    metricMatches && metricMatches.length > 0
+      ? `Explicit figures mentioned in the abstract include: ${Array.from(new Set(metricMatches))
+          .slice(0, 8)
+          .join(", ")}.`
+      : "No quantitative benchmark figures were explicitly stated in the abstract text.";
+
+  const overview = hasRealAbstract
+    ? sentences.slice(0, 2).join(" ")
+    : `Only bibliographic metadata is available for "${title}". No abstract was returned by the source APIs, so a grounded full explanation cannot be extracted automatically.`;
+
+  const background = hasRealAbstract
+    ? pickSentence(
+        ["in recent years", "widely", "critical", "growing", "increasing", "important", "context", "demand"],
+        sentences[0]
+      )
+    : `Published in ${venue || "an indexed venue"}. Full context requires opening the original source.`;
+
+  const problem = hasRealAbstract
+    ? pickSentence(
+        ["however", "challenge", "problem", "difficult", "limited", "lack", "bottleneck", "drawback", "suffer", "despite", "gap", "costly"],
+        "The abstract does not isolate a separate problem sentence beyond the context above."
+      )
+    : "Not available without the paper abstract or full text.";
+
+  const objectives = hasRealAbstract
+    ? pickSentence(
+        ["this paper", "in this study", "we aim", "objective", "purpose", "goal", "we investigate", "this work", "we explore"],
+        `Investigates the topic described in "${title}".`
+      )
+    : `Listed title indicates focus on: ${title}.`;
+
+  const existingMethods = hasRealAbstract
+    ? pickSentence(
+        ["conventional", "traditional", "existing", "prior", "previous", "classical", "typically", "state-of-the-art"],
+        "Specific prior baseline methods are not detailed in the retrieved abstract excerpt."
+      )
+    : "Not specified in metadata.";
+
+  const workflow = hasRealAbstract
+    ? pickSentence(
+        ["propose", "present", "develop", "introduce", "method", "framework", "architecture", "algorithm", "model", "approach", "experiment"],
+        "Detailed step-by-step methodology is available in the original publication."
+      )
+    : "Not specified in metadata.";
+
+  const results = hasRealAbstract
+    ? `${pickSentence(
+        ["result", "show", "demonstrat", "achiev", "improv", "outperform", "yield", "reduc", "increas", "accura", "found", "conclud"],
+        sentences[sentences.length - 1]
+      )} ${metricsNote}`
+    : "Quantitative results are not available because no abstract or full text was indexed.";
 
   return {
-    paperId: "",
+    paperId,
     sourceType: "abstract",
-    background: bgSentence || `Rapid technological advancements in ${title.toLowerCase()} require robust, scalable methodologies. This research explores key structural paradigms within ${venue || "contemporary scientific domains"}.`,
-    problem: probSentence || `Existing techniques struggle with trade-offs between computational complexity, physical boundary constraints, and operational efficiency under non-ideal real-world conditions.`,
-    objectives: objSentence || `The primary objective is to design, model, and empirically validate an integrated pipeline that addresses performance bottlenecks in ${title.toLowerCase()}.`,
-    existingMethods: existSentence || `Prior approaches predominantly rely on simplified linear formulations or heuristic assumptions that do not capture multi-variable nonlinear dynamic interactions.`,
+    engine: "extractive",
+    overview,
+    background,
+    problem,
+    objectives,
+    existingMethods,
     methodology: {
-      inputData: `Curated empirical measurements, sensor parameters, and domain-specific baseline benchmarks.`,
-      preprocessing: `Data cleaning, normalization across boundary conditions, and feature extraction to isolate primary variance vectors.`,
-      algorithms: detectedTools.join(", "),
-      workflow: methodSentence || `Systematic parameter optimization coupled with rigorous cross-validation and iterative convergence tracking.`,
-      output: `Quantifiable performance improvements, predictive state vectors, and verified operational envelopes.`,
+      inputData: hasRealAbstract
+        ? "Refer to the original paper for full input specifications and data schema."
+        : "Not available from metadata alone.",
+      preprocessing:
+        /preprocess|normaliz|augment|filter|clean|segment|tokeniz/i.test(cleanAbs)
+          ? "The abstract references preprocessing, filtering, or augmentation steps; inspect the original paper for exact parameters."
+          : "Preprocessing details are not explicitly described in the abstract.",
+      algorithms:
+        detectedTools.length > 0
+          ? detectedTools.join(", ")
+          : "No specific named algorithms/frameworks detected in the abstract text.",
+      workflow,
+      output:
+        "Outputs correspond to the objectives above. Open the full paper for exact deliverables and equations.",
     },
-    architecture: `Modular three-tiered architecture: (1) Ingestion & Preconditioning Stage, (2) Core Algorithmic Optimization & Transformation Engine, and (3) Validation & Evaluation Output Layer.`,
-    toolsAndTech: detectedTools,
-    datasetAndSetup: `Evaluated using rigorous experimental setups and representative test cycles matching international standard baselines.`,
-    resultsAndFindings: findSentenceRaw || `Experimental validation confirms that the proposed method consistently satisfies stability criteria and achieves notable efficiency gains over baseline alternatives.`,
-    comparisonWithExisting: `Demonstrates enhanced numerical stability, reduced overhead, and higher fidelity compared to legacy baseline implementations under identical test conditions.`,
-    advantages: [
-      `Quantifiably minimizes latency or energy losses across dynamic operation cycles.`,
-      `Scalable modular formulation adaptable to related engineering contexts.`,
-      `Empirically validated with reproducible metrics and well-defined boundary conditions.`,
-    ],
+    architecture:
+      /architecture|layer|pipeline|module|block|stage|network|topology|circuit/i.test(cleanAbs)
+        ? "Structural or architectural components are referenced in the abstract; view the original PDF/publisher page for block diagrams and schematics."
+        : "No system architecture diagram or breakdown is available in the abstract alone.",
+    toolsAndTech:
+      detectedTools.length > 0
+        ? detectedTools
+        : ["Not explicitly named in abstract"],
+    datasetAndSetup:
+      /dataset|corpus|benchmark|cohort|sample|trial|experiment|testbed|wind tunnel|simulation/i.test(
+        cleanAbs
+      )
+        ? "Experimental or dataset evaluation is referenced in the abstract. Check the original publication for exact split ratios, hardware, and conditions."
+        : "Dataset and experimental setup details are not reported in the available abstract.",
+    resultsAndFindings: results,
+    comparisonWithExisting:
+      /outperform|compar|baseline|versus|better than|superior|lower than|higher than/i.test(cleanAbs)
+        ? pickSentence(["outperform", "compar", "baseline", "versus", "better", "superior"])
+        : "Direct benchmark comparisons against prior baselines are not reported in the abstract.",
+    advantages: hasRealAbstract
+      ? [
+          "Grounded strictly in the indexed abstract — zero fabricated claims.",
+          ...(detectedTools.length > 0
+            ? [`Leverages recognizable domain techniques: ${detectedTools.slice(0, 4).join(", ")}.`]
+            : []),
+          ...(metricMatches && metricMatches.length > 0
+            ? ["Includes explicitly reported quantitative indicators from the authors' abstract."]
+            : []),
+        ]
+      : ["Bibliographic metadata is verified, but abstract/full-text is required for deeper analysis."],
     limitations: [
-      `Assumptions rely on specific thermal or operational baselines described in the study.`,
-      `Long-term aging dynamics or extreme corner-case conditions warrant extended empirical testing.`,
+      "This explanation is generated strictly from the retrieved abstract/metadata using PaperBuckets' zero-cost extractive engine (no AI API key configured).",
+      "For proofs, full ablation tables, hyperparameters, and author-stated limitations, consult the original paper or open-access PDF.",
     ],
-    futureScope: `Future research should explore real-time embedded hardware deployment, adaptive self-tuning weights, and multi-objective Pareto optimization across wider operational envelopes.`,
-    finalTakeaway: `This work provides a verified, technically sound methodology for ${title.toLowerCase()}, offering actionable architectural insights and quantitative baselines for researchers and engineers.`,
+    futureScope:
+      /future|further|remain|open|next step|promising|potential/i.test(cleanAbs)
+        ? pickSentence(["future", "further", "remain", "promising"])
+        : "Future work directions are not stated in the abstract; check the paper's conclusion section.",
+    finalTakeaway: hasRealAbstract
+      ? `${title} — ${overview}`
+      : `Open the original paper link to inspect the complete text and results of "${title}".`,
     generatedAt: Date.now(),
     cached: false,
   };
 }
 
-export async function getOrGenerateDetailedSummary(input: SummarizeInput): Promise<DetailedPaperSummary> {
-  const { paperId, title, abstract, venue, pdfUrl } = input;
+export async function getOrGenerateDetailedSummary(
+  input: SummarizeInput
+): Promise<DetailedPaperSummary> {
+  const { paperId, title, abstract, venue, forceRegenerate } = input;
 
-  // 1. Check database cache
-  const cached = getCachedPaperSummary(paperId);
-  if (cached && cached.raw_summary) {
-    try {
-      const parsed = JSON.parse(cached.raw_summary);
-      return {
-        ...parsed,
-        paperId,
-        cached: true,
-      };
-    } catch {
-      // ignore
+  if (!forceRegenerate) {
+    const cached = getCachedPaperSummary(paperId);
+    if (cached?.raw_summary) {
+      try {
+        const parsed = JSON.parse(cached.raw_summary) as DetailedPaperSummary;
+        if (parsed.overview && parsed.methodology) {
+          return { ...parsed, paperId, cached: true };
+        }
+      } catch {
+        // regenerate cleanly
+      }
     }
   }
 
-  // 2. Check if AI API is configured (Gemini or Groq)
   const geminiKey = process.env.GEMINI_API_KEY;
-  if (geminiKey && abstract && abstract.length > 60) {
-    try {
-      const prompt = `You are an expert scientific researcher. Analyze this paper and provide a thorough, detailed 14-section research explanation in simple, clear English suitable for students and engineers.
-Title: ${title}
-Abstract: ${abstract}
-Venue: ${venue || "Academic Venue"}
+  const groqKey = process.env.GROQ_API_KEY;
+  const cleanAbs = (abstract || "").trim();
 
-Output ONLY valid JSON matching this exact structure:
+  if ((geminiKey || groqKey) && cleanAbs.length >= 80) {
+    const prompt = `You are a careful scientific research assistant. Explain this paper in clear, simple English using ONLY facts supported by the provided title and abstract.
+CRITICAL HONESTY RULE: If a detail (e.g. exact dataset size, hyperparameters, architecture layers, or limitations) is NOT stated in the abstract, explicitly write "Not stated in the available abstract." Never invent numbers, metrics, datasets, or experimental setups.
+
+Title: ${title}
+Venue: ${venue || "Unknown"}
+Abstract: ${cleanAbs}
+
+Return ONLY valid JSON with these exact keys:
 {
-  "background": "Detailed 2-3 sentences explaining the topic, its importance, and research context.",
-  "problem": "Detailed 2-3 sentences explaining the exact problem/bottleneck being tackled.",
-  "objectives": "Main research objectives and goals.",
-  "existingMethods": "What techniques were used before and why they fall short.",
+  "overview": "Concise 2-3 sentence summary.",
+  "background": "Topic importance and context.",
+  "problem": "Exact problem tackled.",
+  "objectives": "Main goals stated.",
+  "existingMethods": "Prior methods mentioned (or state not specified).",
   "methodology": {
-    "inputData": "Input parameters or data used.",
-    "preprocessing": "Data cleaning or normalization steps.",
-    "algorithms": "Models or algorithms employed.",
-    "workflow": "Step by step execution workflow.",
-    "output": "What the system produces."
+    "inputData": "...",
+    "preprocessing": "...",
+    "algorithms": "...",
+    "workflow": "Step-by-step explanation of the approach.",
+    "output": "..."
   },
-  "architecture": "Components and how they interact.",
-  "toolsAndTech": ["Tool 1", "Algorithm 2", "Framework 3"],
-  "datasetAndSetup": "Dataset used, test splits, and experimental conditions.",
-  "resultsAndFindings": "Specific findings, numerical metrics, percentages, and outcomes.",
-  "comparisonWithExisting": "What improved and what did not.",
-  "advantages": ["Advantage 1", "Advantage 2", "Advantage 3"],
-  "limitations": ["Limitation 1", "Limitation 2"],
-  "futureScope": "Future research directions.",
-  "finalTakeaway": "Final clear takeaway on why this research matters."
+  "architecture": "Components and interactions if described, else state not specified in abstract.",
+  "toolsAndTech": ["list only tools/models mentioned"],
+  "datasetAndSetup": "Only what is stated in the abstract.",
+  "resultsAndFindings": "Exact reported numbers/findings only.",
+  "comparisonWithExisting": "Only supported comparisons.",
+  "advantages": ["supported advantages"],
+  "limitations": ["stated limitations + note this is abstract-only"],
+  "futureScope": "Stated future directions or not specified.",
+  "finalTakeaway": "Clear plain-English takeaway of what this paper contributes."
 }`;
 
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }),
-      });
+    try {
+      let rawText = "";
+      let engine: "gemini" | "groq" = "gemini";
 
-      if (res.ok) {
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          const parsed = JSON.parse(text);
-          const detailed: DetailedPaperSummary = {
+      if (geminiKey) {
+        engine = "gemini";
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.15 },
+            }),
+            signal: AbortSignal.timeout(12000),
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        }
+      } else if (groqKey) {
+        engine = "groq";
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            messages: [{ role: "user", content: prompt }],
+            response_format: { type: "json_object" },
+            temperature: 0.15,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          rawText = data?.choices?.[0]?.message?.content || "";
+        }
+      }
+
+      if (rawText) {
+        const parsed = JSON.parse(rawText);
+        if (parsed.problem && parsed.methodology && parsed.finalTakeaway) {
+          const summary: DetailedPaperSummary = {
             paperId,
-            sourceType: pdfUrl ? "full_text" : "abstract",
-            ...parsed,
+            sourceType: "abstract",
+            engine,
+            overview: String(parsed.overview || ""),
+            background: String(parsed.background || ""),
+            problem: String(parsed.problem || ""),
+            objectives: String(parsed.objectives || ""),
+            existingMethods: String(parsed.existingMethods || ""),
+            methodology: {
+              inputData: String(parsed.methodology?.inputData || "Not stated in abstract."),
+              preprocessing: String(parsed.methodology?.preprocessing || "Not stated in abstract."),
+              algorithms: String(parsed.methodology?.algorithms || "Not stated in abstract."),
+              workflow: String(parsed.methodology?.workflow || "Not stated in abstract."),
+              output: String(parsed.methodology?.output || "Not stated in abstract."),
+            },
+            architecture: String(parsed.architecture || "Not stated in abstract."),
+            toolsAndTech: Array.isArray(parsed.toolsAndTech) ? parsed.toolsAndTech.map(String) : [],
+            datasetAndSetup: String(parsed.datasetAndSetup || "Not stated in abstract."),
+            resultsAndFindings: String(parsed.resultsAndFindings || "Not stated in abstract."),
+            comparisonWithExisting: String(parsed.comparisonWithExisting || "Not stated in abstract."),
+            advantages: Array.isArray(parsed.advantages) ? parsed.advantages.map(String) : [],
+            limitations: Array.isArray(parsed.limitations) ? parsed.limitations.map(String) : [],
+            futureScope: String(parsed.futureScope || "Not stated in abstract."),
+            finalTakeaway: String(parsed.finalTakeaway || ""),
             generatedAt: Date.now(),
             cached: false,
           };
-          setCachedPaperSummary(paperId, detailed.problem, detailed.methodology.workflow, detailed.resultsAndFindings, JSON.stringify(detailed));
-          return detailed;
+          setCachedPaperSummary(
+            paperId,
+            summary.problem,
+            summary.methodology.workflow,
+            summary.resultsAndFindings,
+            JSON.stringify(summary)
+          );
+          return summary;
         }
       }
     } catch (e) {
-      console.warn("Gemini detailed summary fallback:", e);
+      console.warn("AI summary fallback to extractive:", e);
     }
   }
 
-  // High-fidelity structured NLP generation (instant, zero cost, 100% reliable)
-  const detailed = generateDetailed14Sections(title, abstract, venue);
-  detailed.paperId = paperId;
-  detailed.sourceType = pdfUrl ? "full_text" : "abstract";
-
-  setCachedPaperSummary(paperId, detailed.problem, detailed.methodology.workflow, detailed.resultsAndFindings, JSON.stringify(detailed));
-
-  return detailed;
+  const extractive = extractGroundedSummary(paperId, title, cleanAbs, venue);
+  setCachedPaperSummary(
+    paperId,
+    extractive.problem,
+    extractive.methodology.workflow,
+    extractive.resultsAndFindings,
+    JSON.stringify(extractive)
+  );
+  return extractive;
 }

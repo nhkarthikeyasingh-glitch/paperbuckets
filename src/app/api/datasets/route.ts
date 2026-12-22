@@ -2,41 +2,71 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { searchDatasets } from "@/lib/dataset-api";
 import { getCurrentUser } from "@/lib/auth";
-import { recordSearchHistory } from "@/lib/db";
+import { recordSearchHistory, getSearchCache, setSearchCache } from "@/lib/db";
 import { DatasetSearchResponse } from "@/lib/types";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const query = searchParams.get("q") || "";
+const DATASET_CACHE_TTL_MS = 30 * 60 * 1000;
 
-  if (!query.trim()) {
+export async function GET(req: Request) {
+  const startTime = Date.now();
+  const { searchParams } = new URL(req.url);
+  const query = (searchParams.get("q") || "").trim();
+  const skipCache = searchParams.get("refresh") === "1";
+
+  if (!query) {
     return NextResponse.json({ error: "Dataset search query is required." }, { status: 400 });
   }
 
   try {
-    const result: DatasetSearchResponse = await searchDatasets(query);
+    const cacheKey = `datasets:${query.toLowerCase()}`;
+    let result: DatasetSearchResponse | null = null;
 
-    // Save to user search history if signed in
+    if (!skipCache) {
+      const cached = getSearchCache<DatasetSearchResponse>(cacheKey);
+      if (cached) {
+        result = { ...cached, cached: true, tookMs: Date.now() - startTime };
+      }
+    }
+
+    if (!result) {
+      const live = await searchDatasets(query);
+      result = {
+        query,
+        totalCount: live.datasets.length,
+        categories: live.categories,
+        datasets: live.datasets,
+        sourcesQueried: live.sourcesQueried,
+        providerStatuses: live.providerStatuses,
+        cached: false,
+        tookMs: Date.now() - startTime,
+      };
+      if (live.datasets.length > 0) {
+        setSearchCache(cacheKey, result, DATASET_CACHE_TTL_MS);
+      }
+    }
+
     try {
       const user = await getCurrentUser();
       if (user) {
-        const catTitles = result.categories.map((c) => c.title);
         recordSearchHistory(
           crypto.randomUUID(),
           user.id,
           "dataset",
-          query.trim(),
+          query,
           result.totalCount,
-          catTitles
+          result.categories.map((c) => c.title)
         );
       }
     } catch {
-      // non-fatal
+      // ignore
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
-    console.error("Dataset search API error:", error);
-    return NextResponse.json({ error: "Failed to search datasets across repositories." }, { status: 500 });
+  } catch (error) {
+    console.error("Dataset search error:", error);
+    return NextResponse.json(
+      { error: "Failed to search dataset repositories." },
+      { status: 500 }
+    );
   }
 }

@@ -5,46 +5,41 @@ import { getUserSavedPapers, saveUserPaper, removeUserSavedPaper } from "@/lib/d
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const papers = getUserSavedPapers(user.id);
-  return NextResponse.json({ papers });
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ papers: getUserSavedPapers(user.id) });
 }
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Please sign in to save papers." }, { status: 401 });
-  }
+  if (!user) return NextResponse.json({ error: "Please sign in to save papers." }, { status: 401 });
 
   try {
     const body = await req.json();
-    const { paperId, title, authors, year, venue, doi, url, pdfUrl, category, summary } = body;
-
+    const { paperId, title, authors, year, venue, doi, url, pdfUrl, category, abstract, citationCount, sources, openAccess, summary } = body;
     if (!paperId || !title) {
       return NextResponse.json({ error: "Missing required paper fields." }, { status: 400 });
     }
 
-    const recordId = crypto.randomUUID();
     saveUserPaper({
-      id: recordId,
+      id: crypto.randomUUID(),
       userId: user.id,
-      paperId,
-      title,
-      authors: Array.isArray(authors) ? authors.join(", ") : (authors || ""),
-      year: year || new Date().getFullYear(),
-      venue: venue || "Academic Publication",
-      doi: doi || null,
-      url: url || "",
-      pdfUrl: pdfUrl || null,
-      category: category || "General",
-      summary: summary || null,
+      paperId: String(paperId),
+      title: String(title),
+      authors: Array.isArray(authors) ? authors.join(", ") : String(authors || ""),
+      year: typeof year === "number" ? year : null,
+      venue: String(venue || "Unknown venue"),
+      doi: doi ? String(doi) : null,
+      url: String(url || ""),
+      pdfUrl: pdfUrl ? String(pdfUrl) : null,
+      category: String(category || "Unclassified"),
+      abstract: String(abstract || ""),
+      citationCount: typeof citationCount === "number" ? citationCount : null,
+      sources: Array.isArray(sources) ? sources.map(String) : [],
+      openAccess: Boolean(openAccess),
+      summary: summary ? String(summary) : null,
     });
-
-    return NextResponse.json({ success: true, message: "Paper saved to your research library." });
-  } catch (err: any) {
+    return NextResponse.json({ success: true, message: "Saved to your library." });
+  } catch (err) {
     console.error("Save paper error:", err);
     return NextResponse.json({ error: "Failed to save paper." }, { status: 500 });
   }
@@ -52,22 +47,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { searchParams } = new URL(req.url);
-    const paperId = searchParams.get("paperId");
-
-    if (!paperId) {
-      return NextResponse.json({ error: "Paper ID is required." }, { status: 400 });
-    }
-
-    removeUserSavedPaper(user.id, paperId);
-    return NextResponse.json({ success: true, message: "Paper removed from saved items." });
-  } catch (err: any) {
-    console.error("Delete paper error:", err);
-    return NextResponse.json({ error: "Failed to delete saved paper." }, { status: 500 });
-  }
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const paperId = new URL(req.url).searchParams.get("paperId");
+  if (!paperId) return NextResponse.json({ error: "Paper ID required." }, { status: 400 });
+  removeUserSavedPaper(user.id, paperId);
+  return NextResponse.json({ success: true, message: "Removed from library." });
 }

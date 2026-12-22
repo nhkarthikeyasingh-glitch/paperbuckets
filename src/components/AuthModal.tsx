@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Mail, KeyRound, Lock, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Sparkles } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X, Mail, KeyRound, Lock, ArrowRight, AlertCircle, CheckCircle2 } from "lucide-react";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -10,29 +11,43 @@ interface AuthModalProps {
   onSuccess: (user: { id: string; email: string }) => void;
 }
 
-export default function AuthModal({ isOpen, initialMode = "signup", onClose, onSuccess }: AuthModalProps) {
-  const [mode, setMode] = useState<"login" | "signup">(initialMode);
-  const [signupStep, setSignupStep] = useState<"email" | "otp" | "password">("email");
-
-  // Form states
+export default function AuthModal({
+  isOpen,
+  initialMode = "signup",
+  onClose,
+  onSuccess,
+}: AuthModalProps) {
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(initialMode);
+  const [step, setStep] = useState<"email" | "verify">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const [devOtpCode, setDevOtpCode] = useState<string | null>(null);
-
-  // Status states
+  const [cooldown, setCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [localDevOtp, setLocalDevOtp] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen) {
+      setMode(initialMode);
+      setStep("email");
+      setErrorMsg(null);
+      setInfoMsg(null);
+      setLocalDevOtp(null);
+    }
+  }, [isOpen, initialMode]);
 
-  // Handle Login
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
-
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -40,9 +55,7 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to sign in");
-      }
+      if (!res.ok) throw new Error(data.error || "Sign-in failed.");
       onSuccess(data.user);
       onClose();
     } catch (err: any) {
@@ -52,13 +65,12 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
     }
   };
 
-  // Step 1: Send OTP
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setLoading(true);
     setErrorMsg(null);
-    setDevOtpCode(null);
-
+    setInfoMsg(null);
+    setLocalDevOtp(null);
     try {
       const res = await fetch("/api/auth/otp", {
         method: "POST",
@@ -67,14 +79,15 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to send verification code");
+        if (data.cooldownSeconds) setCooldown(data.cooldownSeconds);
+        throw new Error(data.error || "Could not send verification code.");
       }
-      setSuccessMsg("Verification code dispatched!");
+      setInfoMsg(data.message);
+      setCooldown(60);
       if (data.devOtp) {
-        setDevOtpCode(data.devOtp);
-        setOtp(data.devOtp); // Auto-fill for convenience during dev/testing
+        setLocalDevOtp(data.devOtp);
       }
-      setSignupStep("otp");
+      setStep("verify");
     } catch (err: any) {
       setErrorMsg(err.message);
     } finally {
@@ -82,12 +95,10 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
     }
   };
 
-  // Step 2 & 3: Finish signup with OTP & Password
-  const handleCompleteSignup = async (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
-
     try {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
@@ -95,9 +106,7 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
         body: JSON.stringify({ email, otp, password }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Signup failed");
-      }
+      if (!res.ok) throw new Error(data.error || "Verification failed.");
       onSuccess(data.user);
       onClose();
     } catch (err: any) {
@@ -107,218 +116,316 @@ export default function AuthModal({ isOpen, initialMode = "signup", onClose, onS
     }
   };
 
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+    try {
+      const res = await fetch("/api/auth/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", email }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed.");
+      setInfoMsg(data.message);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-800 bg-[#0f172a] shadow-2xl">
-        {/* Header decoration */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400" />
-
-        {/* Close Button */}
-        <button
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/70 p-4 backdrop-blur-[2px]"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
         >
-          <X className="h-5 w-5" />
-        </button>
-
-        <div className="p-6 sm:p-8">
-          {/* Tabs */}
-          <div className="mb-6 flex rounded-xl bg-slate-900/80 p-1 border border-slate-800">
-            <button
-              onClick={() => {
-                setMode("signup");
-                setErrorMsg(null);
-              }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition ${
-                mode === "signup"
-                  ? "bg-blue-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Create Account
-            </button>
-            <button
-              onClick={() => {
-                setMode("login");
-                setErrorMsg(null);
-              }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition ${
-                mode === "login"
-                  ? "bg-blue-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Sign In
-            </button>
-          </div>
-
-          {/* Error / Success Alerts */}
-          {errorMsg && (
-            <div className="mb-4 flex items-start space-x-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {successMsg && !errorMsg && (
-            <div className="mb-4 flex items-start space-x-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          {/* Dev OTP Helper Banner */}
-          {devOtpCode && mode === "signup" && (
-            <div className="mb-5 rounded-xl border border-cyan-500/30 bg-cyan-950/40 p-3.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-cyan-300">
-                <span className="flex items-center space-x-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
-                  <span>Dev Helper (No Email Configured)</span>
-                </span>
-                <span className="font-mono text-cyan-100 bg-cyan-900/60 px-2 py-0.5 rounded text-sm tracking-widest font-bold">
-                  {devOtpCode}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-cyan-400/80">
-                Auto-filled for local test convenience. In production, configure Resend or SMTP.
-              </p>
-            </div>
-          )}
-
-          {/* LOGIN FORM */}
-          {mode === "login" ? (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="researcher@university.edu"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="PaperBuckets Authentication"
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 20, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md border border-ink bg-paper text-ink shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-rule px-6 py-4">
+              <span className="meta-label text-vermilion">
+                {mode === "signup"
+                  ? "New Researcher Account"
+                  : mode === "login"
+                    ? "Member Sign In"
+                    : "Password Recovery"}
+              </span>
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500 transition disabled:opacity-50"
+                onClick={onClose}
+                className="border border-rule p-1 text-ink-muted hover:border-ink hover:text-ink"
+                aria-label="Close authentication modal"
               >
-                {loading ? "Signing in..." : "Sign In to PaperBuckets"}
+                <X className="h-4 w-4" />
               </button>
-            </form>
-          ) : (
-            /* SIGNUP FLOW (Email -> OTP -> Password) */
-            <div className="space-y-4">
-              {signupStep === "email" ? (
-                <form onSubmit={handleSendOtp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
+            </div>
+
+            <div className="p-6 sm:p-7">
+              <h2 className="font-display text-3xl leading-tight">
+                {mode === "signup"
+                  ? "Save collections, notes & history."
+                  : mode === "login"
+                    ? "Welcome back to the folio."
+                    : "Reset your password."}
+              </h2>
+              <p className="mt-1.5 text-xs text-ink-muted">
+                Browsing and searching papers is free without an account.
+              </p>
+
+              {/* Switcher */}
+              {mode !== "forgot" && (
+                <div className="mt-5 grid grid-cols-2 border border-rule bg-ledger p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signup");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    className={`py-2 font-mono text-[11px] uppercase tracking-wider transition ${
+                      mode === "signup" ? "bg-ink text-paper" : "text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    className={`py-2 font-mono text-[11px] uppercase tracking-wider transition ${
+                      mode === "login" ? "bg-ink text-paper" : "text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                </div>
+              )}
+
+              {errorMsg && (
+                <div className="mt-4 flex items-start gap-2 border border-vermilion bg-vermilion-soft px-3 py-2.5 text-xs text-[#7c230e]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {infoMsg && (
+                <div className="mt-4 flex items-start gap-2 border border-teal bg-teal-soft px-3 py-2.5 text-xs text-[#113d35]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{infoMsg}</span>
+                </div>
+              )}
+
+              {localDevOtp && (
+                <div className="mt-3 border border-dashed border-ink bg-plate px-3 py-2 text-xs">
+                  <span className="meta-label text-[10px] text-ink-muted block">
+                    Local Dev Only (hidden in production)
+                  </span>
+                  <span className="font-mono text-sm font-semibold tracking-widest text-ink">
+                    {localDevOtp}
+                  </span>
+                </div>
+              )}
+
+              {/* Forms */}
+              {mode === "login" && (
+                <form onSubmit={handleLogin} className="mt-5 space-y-4">
+                  <label className="block">
+                    <span className="meta-label mb-1.5 block text-ink-muted">Email</span>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                      <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@university.edu"
+                        className="w-full border border-rule bg-plate py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+                      />
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="meta-label text-ink-muted">Password</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("forgot");
+                          setErrorMsg(null);
+                          setInfoMsg(null);
+                        }}
+                        className="text-[11px] font-medium text-vermilion hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" />
+                      <input
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full border border-rule bg-plate py-2.5 pl-9 pr-3 text-sm text-ink focus:border-ink focus:outline-none"
+                      />
+                    </div>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-wipe w-full border border-ink bg-ink py-2.5 text-xs font-semibold uppercase tracking-wider text-paper transition disabled:opacity-50"
+                  >
+                    {loading ? "Signing in…" : "Sign In"}
+                  </button>
+                </form>
+              )}
+
+              {mode === "signup" && step === "email" && (
+                <form onSubmit={handleSendOtp} className="mt-5 space-y-4">
+                  <label className="block">
+                    <span className="meta-label mb-1.5 block text-ink-muted">Email address</span>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
-                        className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        className="w-full border border-rule bg-plate py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
                       />
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-400">
-                      We will dispatch a secure 6-digit one-time verification code.
-                    </p>
-                  </div>
-
+                  </label>
                   <button
                     type="submit"
-                    disabled={loading}
-                    className="flex w-full items-center justify-center space-x-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500 transition disabled:opacity-50"
+                    disabled={loading || cooldown > 0}
+                    className="btn-wipe flex w-full items-center justify-center gap-2 border border-ink bg-ink py-2.5 text-xs font-semibold uppercase tracking-wider text-paper transition disabled:opacity-50"
                   >
-                    <span>{loading ? "Generating OTP..." : "Send Verification OTP"}</span>
-                    <ArrowRight className="h-4 w-4" />
+                    {loading ? "Sending code…" : cooldown > 0 ? `Wait ${cooldown}s` : "Send Verification OTP"}
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </form>
-              ) : (
-                <form onSubmit={handleCompleteSignup} className="space-y-4">
-                  <div className="rounded-lg bg-slate-900/60 p-2.5 border border-slate-800 flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Target Email:</span>
-                    <span className="font-mono text-slate-200">{email}</span>
+              )}
+
+              {mode === "signup" && step === "verify" && (
+                <form onSubmit={handleSignup} className="mt-5 space-y-4">
+                  <div className="flex items-center justify-between border border-rule bg-ledger px-3 py-2 text-xs">
+                    <span className="truncate font-mono text-ink">{email}</span>
+                    <button
+                      type="button"
+                      onClick={() => setStep("email")}
+                      className="text-[11px] font-medium text-vermilion hover:underline"
+                    >
+                      Change
+                    </button>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">6-Digit Verification Code</label>
+                  <label className="block">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="meta-label text-ink-muted">6-Digit OTP</span>
+                      <button
+                        type="button"
+                        disabled={cooldown > 0 || loading}
+                        onClick={() => handleSendOtp()}
+                        className="text-[11px] font-medium text-vermilion disabled:text-ink-muted"
+                      >
+                        {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                      </button>
+                    </div>
                     <div className="relative">
-                      <KeyRound className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                      <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" />
                       <input
                         type="text"
-                        required
+                        inputMode="numeric"
                         maxLength={6}
+                        required
                         value={otp}
-                        onChange={(e) => setOtp(e.target.value)}
-                        placeholder="123456"
-                        className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-9 pr-3.5 py-2.5 text-sm font-mono tracking-widest text-cyan-300 placeholder-slate-600 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                        placeholder="000000"
+                        className="w-full border border-rule bg-plate py-2.5 pl-9 pr-3 font-mono text-sm tracking-[0.28em] text-ink focus:border-ink focus:outline-none"
                       />
                     </div>
-                  </div>
+                  </label>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">Create Secure Password</label>
+                  <label className="block">
+                    <span className="meta-label mb-1.5 block text-ink-muted">Create password</span>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                      <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" />
                       <input
                         type="password"
-                        required
                         minLength={6}
+                        required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="At least 6 characters"
-                        className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        className="w-full border border-rule bg-plate py-2.5 pl-9 pr-3 text-sm text-ink focus:border-ink focus:outline-none"
                       />
                     </div>
-                  </div>
+                  </label>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex w-full items-center justify-center space-x-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/30 hover:bg-emerald-500 transition disabled:opacity-50"
+                    className="w-full border border-teal bg-teal py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#14473e] disabled:opacity-50"
                   >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>{loading ? "Verifying & Signing up..." : "Verify & Create Account"}</span>
+                    {loading ? "Verifying…" : "Verify & Create Account"}
                   </button>
+                </form>
+              )}
 
+              {mode === "forgot" && (
+                <form onSubmit={handleForgot} className="mt-5 space-y-4">
+                  <label className="block">
+                    <span className="meta-label mb-1.5 block text-ink-muted">Account email</span>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@domain.com"
+                      className="w-full border border-rule bg-plate px-3 py-2.5 text-sm text-ink focus:border-ink focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full border border-ink bg-ink py-2.5 text-xs font-semibold uppercase tracking-wider text-paper transition hover:bg-vermilion hover:border-vermilion disabled:opacity-50"
+                  >
+                    {loading ? "Sending…" : "Send Reset Link"}
+                  </button>
                   <button
                     type="button"
-                    onClick={() => setSignupStep("email")}
-                    className="w-full text-center text-xs text-slate-400 hover:text-slate-300 transition"
+                    onClick={() => setMode("login")}
+                    className="w-full text-center text-xs text-ink-muted hover:text-ink"
                   >
-                    Back to email input
+                    Back to Sign In
                   </button>
                 </form>
               )}
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

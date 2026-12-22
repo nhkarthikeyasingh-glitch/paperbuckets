@@ -1,31 +1,28 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { PaperItem } from "@/lib/types";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
   ExternalLink,
   Download,
-  Maximize2,
-  FileText,
-  Calendar,
-  Building,
-  Quote,
-  ShieldCheck,
   Sparkles,
   Bookmark,
   Check,
-  AlertTriangle,
+  FileText,
   Globe,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
+import type { PaperItem } from "@/lib/types";
 
 interface InAppReaderModalProps {
   paper: PaperItem | null;
   onClose: () => void;
   onShowSummary: (paper: PaperItem) => void;
   onSavePaper: (paper: PaperItem) => void;
-  isSaved?: boolean;
+  isSaved: boolean;
 }
 
 export default function InAppReaderModal({
@@ -33,303 +30,250 @@ export default function InAppReaderModal({
   onClose,
   onShowSummary,
   onSavePaper,
-  isSaved = false,
+  isSaved,
 }: InAppReaderModalProps) {
-  const [activeTab, setActiveTab] = useState<"metadata" | "pdf">("metadata");
+  const [tab, setTab] = useState<"meta" | "pdf">("meta");
   const [inspecting, setInspecting] = useState(false);
-  const [inspectedDetails, setInspectedDetails] = useState<any>(null);
+  const [details, setDetails] = useState<any>(null);
 
-  // If paper has PDF, default to PDF tab, otherwise metadata
   useEffect(() => {
-    if (paper) {
-      if (paper.pdfUrl) {
-        setActiveTab("pdf");
-      } else {
-        setActiveTab("metadata");
-      }
-      loadInspection(paper);
-    }
+    if (!paper) return;
+    setTab(paper.pdfUrl ? "pdf" : "meta");
+    setDetails(null);
+    if (!paper.url) return;
+
+    setInspecting(true);
+    fetch("/api/paper/inspect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paperId: paper.id, url: paper.url }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setDetails(d))
+      .catch(() => setDetails(null))
+      .finally(() => setInspecting(false));
   }, [paper]);
 
-  const loadInspection = async (p: PaperItem) => {
-    setInspecting(true);
-    setInspectedDetails(null);
-    try {
-      const res = await fetch("/api/paper/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paperId: p.id, url: p.url }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setInspectedDetails(data);
-      }
-    } catch (e) {
-      console.warn("Page inspect failed:", e);
-    } finally {
-      setInspecting(false);
-    }
-  };
-
-  if (!paper) return null;
-
-  const pdfLink = paper.pdfUrl || inspectedDetails?.detectedPdfUrl;
+  const pdfLink = paper?.pdfUrl || details?.detectedPdfUrl || null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="relative flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0c1222] shadow-2xl">
-        {/* Top App Reader Bar */}
-        <div className="flex items-center justify-between border-b border-slate-800 bg-[#090d16] px-4 py-3 sm:px-6">
-          <div className="flex items-center space-x-3 overflow-hidden">
-            <span
-              className="inline-flex shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
-              style={{
-                backgroundColor: `${paper.categoryColor}20`,
-                color: paper.categoryColor,
-              }}
-            >
-              {paper.category}
-            </span>
-            <h2 className="truncate text-sm sm:text-base font-bold text-slate-100 max-w-lg">
-              {paper.title}
-            </h2>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => onSavePaper(paper)}
-              className={`flex items-center space-x-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                isSaved
-                  ? "bg-blue-600/20 text-blue-400 border border-blue-500/30"
-                  : "bg-slate-800 text-slate-300 hover:text-white"
-              }`}
-            >
-              {isSaved ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span>
-            </button>
-
-            <button
-              onClick={() => onShowSummary(paper)}
-              className="flex items-center space-x-1.5 rounded-lg border border-indigo-500/40 bg-indigo-950/40 px-3 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-900/50 transition"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="hidden sm:inline">Show Summary</span>
-            </button>
-
-            <a
-              href={paper.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center space-x-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white transition"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Open Web</span>
-            </a>
-
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* View Switcher Tabs */}
-        <div className="flex items-center border-b border-slate-800/80 bg-[#0b101e] px-4 sm:px-6">
-          <button
-            onClick={() => setActiveTab("metadata")}
-            className={`flex items-center space-x-2 border-b-2 py-3 px-3 text-xs font-semibold transition ${
-              activeTab === "metadata"
-                ? "border-blue-500 text-blue-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
+    <AnimatePresence>
+      {paper && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/75 p-2 backdrop-blur-[2px] sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`In-app reader for ${paper.title}`}
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 20, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[92vh] w-full max-w-6xl flex-col border border-ink bg-paper text-ink shadow-2xl"
           >
-            <FileText className="h-4 w-4" />
-            <span>Full Metadata & Inspected Details</span>
-          </button>
+            {/* Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink bg-plate px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className="shrink-0 border px-2 py-0.5 font-mono text-[10px]"
+                  style={{ borderColor: paper.categoryColor, color: paper.categoryColor }}
+                >
+                  {paper.category}
+                </span>
+                <h2 className="truncate font-display text-xl sm:text-2xl">{paper.title}</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSavePaper(paper)}
+                  className={`inline-flex items-center gap-1 border px-2.5 py-1.5 text-xs font-medium ${
+                    isSaved
+                      ? "border-teal bg-teal-soft text-teal"
+                      : "border-rule text-ink hover:border-ink"
+                  }`}
+                >
+                  {isSaved ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                  <span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = paper;
+                    onClose();
+                    onShowSummary(p);
+                  }}
+                  className="inline-flex items-center gap-1 border border-vermilion/50 bg-vermilion-soft px-2.5 py-1.5 text-xs font-semibold text-vermilion hover:bg-vermilion hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Summary</span>
+                </button>
+                <Link
+                  href={`/papers/${encodeURIComponent(paper.id)}`}
+                  onClick={onClose}
+                  className="hidden border border-rule px-2.5 py-1.5 font-mono text-[11px] text-ink-muted hover:border-ink hover:text-ink lg:inline-flex"
+                >
+                  Full Folio →
+                </Link>
+                <a
+                  href={paper.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 border border-ink bg-ink px-2.5 py-1.5 text-xs font-medium text-paper hover:bg-vermilion hover:border-vermilion"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Web</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="border border-rule p-1.5 text-ink-muted hover:border-ink hover:text-ink"
+                  aria-label="Close reader"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
 
-          <button
-            onClick={() => setActiveTab("pdf")}
-            className={`flex items-center space-x-2 border-b-2 py-3 px-3 text-xs font-semibold transition ${
-              activeTab === "pdf"
-                ? "border-blue-500 text-blue-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            <span>Open-Access PDF Viewer</span>
-            {pdfLink && (
-              <span className="ml-1 rounded-full bg-emerald-500/20 px-1.5 py-0.2 text-[9px] text-emerald-300">
-                Available
-              </span>
-            )}
-          </button>
-        </div>
+            {/* Tabs */}
+            <div className="flex border-b border-rule bg-ledger px-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setTab("meta")}
+                className={`border-b-2 px-3 py-2.5 font-mono text-[11px] uppercase tracking-wider transition ${
+                  tab === "meta"
+                    ? "border-vermilion text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                Metadata &amp; Inspection
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("pdf")}
+                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 font-mono text-[11px] uppercase tracking-wider transition ${
+                  tab === "pdf"
+                    ? "border-vermilion text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Open-Access PDF
+                {pdfLink && <span className="bg-teal-soft px-1.5 py-0.5 text-[9px] text-teal">READY</span>}
+              </button>
+            </div>
 
-        {/* Reader Body Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {activeTab === "metadata" ? (
-            <div className="mx-auto max-w-4xl space-y-6">
-              {/* Title & Core Details Card */}
-              <div className="rounded-xl border border-slate-800 bg-[#0f172a] p-5 sm:p-6">
-                <h1 className="text-xl sm:text-2xl font-bold leading-snug text-white">
-                  {paper.title}
-                </h1>
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              {tab === "meta" ? (
+                <div className="mx-auto max-w-4xl space-y-6">
+                  <div className="border border-rule bg-plate p-6">
+                    <h1 className="font-display text-2xl leading-tight sm:text-4xl">
+                      {paper.title}
+                    </h1>
+                    <dl className="mt-5 grid grid-cols-1 gap-4 border-y border-rule py-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <dt className="meta-label text-[10px] text-ink-muted">Authors</dt>
+                        <dd className="mt-1 font-medium text-ink">{paper.authors.join(", ") || "Not listed"}</dd>
+                      </div>
+                      <div>
+                        <dt className="meta-label text-[10px] text-ink-muted">Venue</dt>
+                        <dd className="mt-1 italic text-ink">{paper.venue}</dd>
+                      </div>
+                      <div>
+                        <dt className="meta-label text-[10px] text-ink-muted">Year · Citations</dt>
+                        <dd className="mt-1 font-mono tabular-nums text-ink">
+                          {paper.year ?? "n.d."} ·{" "}
+                          {paper.citationCount !== null ? `${paper.citationCount} cites` : "N/A"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="meta-label text-[10px] text-ink-muted">DOI</dt>
+                        <dd className="mt-1 font-mono text-ink">
+                          {paper.doi ? (
+                            <a
+                              href={`https://doi.org/${paper.doi}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-cobalt underline underline-offset-4 break-all"
+                            >
+                              {paper.doi}
+                            </a>
+                          ) : (
+                            "Unassigned"
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
 
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 border-y border-slate-800 py-3.5 text-xs">
-                  <div>
-                    <span className="text-slate-500 uppercase font-bold text-[10px] tracking-wider block">
-                      Authors
-                    </span>
-                    <span className="text-slate-200 font-medium">{paper.authors.join(", ")}</span>
+                    <div className="mt-5">
+                      <h3 className="meta-label mb-2 text-ink-muted">Abstract</h3>
+                      <p className="measure text-sm leading-relaxed text-ink">
+                        {paper.abstract || "No abstract was returned by the source APIs."}
+                      </p>
+                    </div>
                   </div>
 
-                  <div>
-                    <span className="text-slate-500 uppercase font-bold text-[10px] tracking-wider block">
-                      Venue / Journal
-                    </span>
-                    <span className="text-slate-200 font-medium">{paper.venue}</span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 uppercase font-bold text-[10px] tracking-wider block">
-                      Year / Citations
-                    </span>
-                    <span className="text-slate-200 font-medium">
-                      {paper.year} • {paper.citationCount} citations
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 uppercase font-bold text-[10px] tracking-wider block">
-                      DOI Reference
-                    </span>
-                    {paper.doi ? (
-                      <a
-                        href={`https://doi.org/${paper.doi}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-400 hover:underline font-mono truncate block"
-                      >
-                        {paper.doi}
-                      </a>
+                  {/* SSRF-Safe Live Page Inspector */}
+                  <div className="border border-rule bg-plate p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="meta-label flex items-center gap-1.5 text-cobalt">
+                        <Globe className="h-3.5 w-3.5" /> Safe Source Inspection
+                      </span>
+                      {inspecting && (
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking…
+                        </span>
+                      )}
+                    </div>
+                    {details ? (
+                      <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <div className="border border-rule bg-ledger p-2.5">
+                            <span className="meta-label block text-[9px] text-ink-muted">HTTP Status</span>
+                            <span className="font-mono font-semibold text-ink">
+                              {details.statusCode ? `HTTP ${details.statusCode}` : "Restricted / Timeout"}
+                            </span>
+                          </div>
+                          <div className="border border-rule bg-ledger p-2.5">
+                            <span className="meta-label block text-[9px] text-ink-muted">Page Title</span>
+                            <span className="line-clamp-1 font-medium text-ink">{details.pageTitle}</span>
+                          </div>
+                          <div className="border border-rule bg-ledger p-2.5">
+                            <span className="meta-label block text-[9px] text-ink-muted">Open-Access PDF</span>
+                            <span className={`font-mono font-semibold ${pdfLink ? "text-teal" : "text-ink-muted"}`}>
+                              {pdfLink ? "Detected" : "None exposed"}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-ink-muted italic">{details.metaDescription}</p>
+                        {details.note && <p className="font-mono text-[10px] text-ochre">{details.note}</p>}
+                      </div>
                     ) : (
-                      <span className="text-slate-400 font-mono">Unassigned DOI</span>
+                      <p className="text-xs text-ink-muted">
+                        Attempting SSRF-guarded inspection of the publisher metadata…
+                      </p>
                     )}
                   </div>
                 </div>
-
-                {/* Abstract Section */}
-                <div className="mt-5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                    Full Scientific Abstract
-                  </h4>
-                  <div className="rounded-lg bg-slate-900/90 p-4 border border-slate-800/80 text-sm leading-relaxed text-slate-200">
-                    {paper.abstract}
+              ) : pdfLink ? (
+                <div className="flex h-full flex-col border border-ink bg-plate">
+                  <div className="flex items-center justify-between border-b border-rule bg-ledger px-4 py-2 text-xs">
+                    <span className="meta-label text-teal">Embedded Open-Access PDF</span>
+                    <a
+                      href={pdfLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-ink hover:text-vermilion"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Open / Download PDF ↗
+                    </a>
                   </div>
-                </div>
-
-                {/* Key Concepts / Insights */}
-                {paper.keyInsights && paper.keyInsights.length > 0 && (
-                  <div className="mt-4">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                      Indexed Concepts & Keywords
-                    </h4>
-                    <div className="flex flex-wrap gap-2">
-                      {paper.keyInsights.map((k) => (
-                        <span
-                          key={k}
-                          className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 font-mono"
-                        >
-                          #{k}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Page Inspector Card */}
-              <div className="rounded-xl border border-slate-800 bg-[#0f172a] p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center space-x-2">
-                    <Globe className="h-4 w-4 text-cyan-400" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                      Live Server & Gateway Inspection
-                    </h3>
-                  </div>
-                  {inspecting && (
-                    <div className="flex items-center space-x-1.5 text-xs text-slate-400">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Inspecting gateway...</span>
-                    </div>
-                  )}
-                </div>
-
-                {inspectedDetails ? (
-                  <div className="space-y-3 text-xs">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className="rounded-lg bg-slate-900/60 p-2.5 border border-slate-800">
-                        <span className="text-slate-500 block text-[10px]">Gateway Status</span>
-                        <span
-                          className={`font-mono font-bold ${
-                            inspectedDetails.accessible ? "text-emerald-400" : "text-amber-400"
-                          }`}
-                        >
-                          {inspectedDetails.statusCode ? `HTTP ${inspectedDetails.statusCode}` : "Protected"}
-                        </span>
-                      </div>
-                      <div className="rounded-lg bg-slate-900/60 p-2.5 border border-slate-800">
-                        <span className="text-slate-500 block text-[10px]">Server Architecture</span>
-                        <span className="font-mono text-slate-300">
-                          {inspectedDetails.serverType || "Academic Cloud Gateway"}
-                        </span>
-                      </div>
-                      <div className="rounded-lg bg-slate-900/60 p-2.5 border border-slate-800">
-                        <span className="text-slate-500 block text-[10px]">Direct PDF Stream</span>
-                        <span className="font-mono text-cyan-300">
-                          {inspectedDetails.detectedPdfUrl ? "Open-Access Detected" : "Publisher Paywall / Form"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg bg-slate-900/40 p-3 border border-slate-800 text-slate-300">
-                      <span className="text-slate-500 block text-[10px] mb-1">Extracted Portal Description</span>
-                      <p className="italic text-slate-400">{inspectedDetails.metaDescription}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-xs text-slate-500">
-                    Inspecting server headers and open-access metadata...
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            /* Open-Access PDF View Tab */
-            <div className="h-full flex flex-col">
-              {pdfLink ? (
-                <div className="flex-1 flex flex-col rounded-xl border border-slate-800 overflow-hidden bg-slate-950">
-                  <div className="flex items-center justify-between bg-slate-900/90 px-4 py-2 border-b border-slate-800 text-xs">
-                    <div className="flex items-center space-x-2 text-emerald-400">
-                      <ShieldCheck className="h-4 w-4" />
-                      <span className="font-semibold">Open Access PDF Document Stream</span>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <a
-                        href={pdfLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center space-x-1.5 text-blue-400 hover:text-blue-300 transition"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Download PDF</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Embedded Iframe */}
                   <iframe
                     src={pdfLink}
                     title={paper.title}
@@ -337,32 +281,28 @@ export default function InAppReaderModal({
                   />
                 </div>
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 p-8 text-center max-w-lg mx-auto">
-                  <div className="rounded-full bg-amber-500/10 p-3 text-amber-400 mb-3">
-                    <AlertTriangle className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-200">
-                    Publisher Direct PDF Restricted
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                    This publication is indexed under a subscription journal or requires institution login.
-                    You can access the official publisher portal directly via the web button below:
+                <div className="mx-auto flex max-w-md flex-col items-center justify-center border border-dashed border-ink bg-plate p-10 text-center my-12">
+                  <AlertTriangle className="mb-3 h-6 w-6 text-ochre" />
+                  <h3 className="font-display text-2xl">No open-access PDF exposed</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+                    This publisher does not expose a public PDF URL through open indices. PaperBuckets
+                    never bypasses paywalls—open the official source link below or read the abstract
+                    and grounded explanation inside the app.
                   </p>
                   <a
                     href={paper.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex items-center space-x-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 transition"
+                    className="mt-5 inline-flex items-center gap-1.5 border border-ink bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-vermilion hover:border-vermilion"
                   >
-                    <ExternalLink className="h-4 w-4" />
-                    <span>Open Publisher Page on Web</span>
+                    <ExternalLink className="h-3.5 w-3.5" /> Open Original Paper
                   </a>
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

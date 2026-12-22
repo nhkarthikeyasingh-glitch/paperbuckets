@@ -1,35 +1,31 @@
 import { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://paperbuckets.vercel.app";
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://paperbuckets.vercel.app").replace(/\/$/, "");
   const now = new Date();
 
-  // Common high-demand research topics to be indexed by Google
-  const popularTopics = [
-    "solar-car",
-    "battery-cooling",
-    "wireless-charging",
-    "quantum-computing",
-    "solid-state-battery",
-    "autonomous-vehicles",
-    "carbon-capture",
-    "perovskite-solar-cells",
+  const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
+    { url: `${baseUrl}/research`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/datasets`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
   ];
 
-  const topicEntries: MetadataRoute.Sitemap = popularTopics.map((topic) => ({
-    url: `${baseUrl}/?q=${encodeURIComponent(topic.replace(/-/g, " "))}`,
+  const topics = [
+    "object detection",
+    "battery cooling",
+    "solar car",
+    "medical image classification",
+    "wireless charging",
+    "transformer architecture",
+  ];
+
+  const topicRoutes: MetadataRoute.Sitemap = topics.map((t) => ({
+    url: `${baseUrl}/research?q=${encodeURIComponent(t)}`,
     lastModified: now,
     changeFrequency: "weekly",
-    priority: 0.8,
+    priority: 0.75,
   }));
 
-  return [
-    {
-      url: baseUrl,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 1.0,
-    },
-    ...topicEntries,
-  ];
+  return [...staticRoutes, ...topicRoutes];
 }
