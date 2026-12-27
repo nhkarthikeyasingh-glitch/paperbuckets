@@ -2,8 +2,28 @@
 
 **Free deep-research discovery, dynamic approach segregation, and dataset exploration workspace.**
 
-- **Live Production URL:** https://paperbuckets.vercel.app
+- **Live Website:** https://paperbuckets.vercel.app/
 - **GitHub Repository:** https://github.com/nhkarthikeyasingh-glitch/paperbuckets
+
+---
+
+## Main Objective — What PaperBuckets Is For
+
+When researching any topic (such as *battery cooling*, *solar cars*, *object detection*, or *medical image classification*), students, researchers, and developers usually waste hours jumping across dozens of browser tabs, duplicate search results, and confusing paper listings.
+
+**PaperBuckets solves that in one free workspace.** Its main objectives are:
+
+1. **Discover real papers from multiple open sources at once** — Searches **OpenAlex**, **arXiv**, **Crossref**, **Semantic Scholar**, **Europe PMC**, and **DOAJ** in parallel, removes duplicates, and preserves honest source metadata (no fake citations or invented papers).
+2. **Fetch any specific paper directly in-app** — Paste a **DOI**, **arXiv ID/URL**, **PubMed ID**, **OpenAlex ID**, or public article **URL** to pull its full metadata and open-access PDF link right inside PaperBuckets.
+3. **Organize literature by actual research approach ("Buckets")** — Automatically groups papers into clear sub-approach categories based on their titles and abstracts (for example: *Liquid & Immersion Cooling*, *Phase Change Materials*, *Air Cooling*, *Heat Pipes*, plus an honest *Other / Unclassified* fallback).
+4. **Save reading time with three paper options** — Every paper lets you:
+   - **View Paper on Web:** Open the official publisher/DOI/arXiv link in a new tab.
+   - **View Paper In-App:** Inspect full metadata, citations, and open-access PDFs via an SSRF-safe proxy inside the app.
+   - **Show Summary:** Read a grounded, structured **14-section explanation** (background, problem, methodology, tools, dataset, results, limitations, future scope, takeaway) that clearly states whether it came from abstract text or AI.
+5. **Discover matching ML & engineering datasets** — Search real repositories (**Hugging Face**, **OpenML**, **Zenodo**, **Figshare**, and **Harvard Dataverse**) in a dedicated Datasets module alongside research papers.
+6. **Stay organized and accessible** — Compare papers side by side, export citations (BibTeX, APA, IEEE, MLA, RIS), save items into personal collections/notes, switch freely between **Dark Midnight Indigo** and **Crisp Light Lab** themes, and browse without mandatory registration.
+
+---
 
 PaperBuckets pairs a dual-theme (**Dark Midnight Indigo** & **Crisp Light Lab**) liquid glass UI with a roaming-atoms logo merge intro, compiler-inspired laser-scan buttons, live federated academic APIs, direct DOI/arXiv/PMID/OpenAlex/URL paper fetching, an SSRF-safe open-access PDF proxy, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
 
