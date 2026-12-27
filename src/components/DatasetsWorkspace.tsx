@@ -105,7 +105,7 @@ export default function DatasetsWorkspace() {
   return (
     <div className="bg-paper text-ink">
       {/* Masthead */}
-      <section className="border-b border-ink bg-[#F7F7F8]">
+      <section className="pb-grid-bg border-b border-rule bg-ledger/60">
         <div className="mx-auto max-w-editorial px-4 py-10 sm:px-6 lg:px-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
@@ -178,7 +178,7 @@ export default function DatasetsWorkspace() {
                   className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] ${
                     ps.status === "ok"
                       ? "border-teal/40 bg-teal-soft text-teal"
-                      : "border-ochre/40 bg-[#FFFBEB] text-ochre"
+                      : "border-ochre/40 bg-ochre/10 text-ochre"
                   }`}
                 >
                   {ps.status === "ok" ? (
@@ -208,7 +208,7 @@ export default function DatasetsWorkspace() {
         )}
 
         {!loading && error && (
-          <div className="flex items-start gap-2.5 border border-vermilion bg-vermilion-soft p-5 text-sm text-[#7c230e]">
+          <div className="flex items-start gap-2.5 border border-vermilion bg-vermilion-soft p-5 text-sm text-[#f58aa6]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -400,7 +400,7 @@ export default function DatasetsWorkspace() {
                             href={ds.downloadUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 border border-teal/40 bg-teal-soft px-3 py-1.5 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+                            className="inline-flex items-center gap-1 border border-teal/40 bg-teal-soft px-3 py-1.5 text-xs font-medium text-teal hover:bg-teal hover:text-[var(--accent-contrast)]"
                           >
                             <Download className="h-3.5 w-3.5" /> Files
                           </a>

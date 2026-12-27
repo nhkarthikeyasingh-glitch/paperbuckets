@@ -58,7 +58,7 @@ export default function PaperCardEditorial({
 
   return (
     <article
-      className="group relative border-b border-rule bg-plate p-5 transition-colors hover:bg-[#FAFAFA] sm:p-6"
+      className="pb-glass group relative border-b border-rule p-5 transition-colors sm:p-6"
       style={{ borderLeft: `3px solid ${paper.categoryColor || "#52525B"}` }}
     >
       {/* Meta Row */}
@@ -237,7 +237,7 @@ export default function PaperCardEditorial({
               key={ds}
               type="button"
               onClick={() => onDatasetJump?.(ds)}
-              className="border border-teal/30 bg-teal-soft px-2 py-0.5 font-mono text-[10px] text-teal transition hover:bg-teal hover:text-white"
+              className="border border-teal/30 bg-teal-soft px-2 py-0.5 font-mono text-[10px] text-teal transition hover:bg-teal hover:text-[var(--accent-contrast)]"
             >
               {ds} ↗
             </button>
@@ -303,7 +303,7 @@ export default function PaperCardEditorial({
         <button
           type="button"
           onClick={() => onShowSummary(paper)}
-          className="inline-flex items-center gap-1.5 border border-vermilion/50 bg-vermilion-soft px-3.5 py-2 text-xs font-semibold text-vermilion transition hover:bg-vermilion hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-full border border-vermilion/50 bg-vermilion-soft px-3.5 py-2 text-xs font-semibold text-vermilion transition hover:bg-vermilion hover:text-[var(--accent-contrast)]"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Show Summary

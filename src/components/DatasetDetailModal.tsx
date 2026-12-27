@@ -175,7 +175,7 @@ export default function DatasetDetailModal({
                     href={dataset.downloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 border border-teal bg-teal-soft px-3.5 py-2 text-xs font-semibold text-teal hover:bg-teal hover:text-white"
+                    className="inline-flex items-center gap-1.5 border border-teal bg-teal-soft px-3.5 py-2 text-xs font-semibold text-teal hover:bg-teal hover:text-[var(--accent-contrast)]"
                   >
                     <Download className="h-3.5 w-3.5" /> Download Page
                   </a>

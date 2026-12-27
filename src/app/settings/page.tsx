@@ -80,7 +80,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={logout}
-                  className="border border-vermilion px-4 py-2 text-xs font-medium text-vermilion hover:bg-vermilion hover:text-white"
+                  className="border border-vermilion px-4 py-2 text-xs font-medium text-vermilion hover:bg-vermilion hover:text-[var(--accent-contrast)]"
                 >
                   Sign Out
                 </button>

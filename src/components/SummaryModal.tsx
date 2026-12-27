@@ -226,16 +226,16 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                   </p>
                 </div>
               ) : error ? (
-                <div className="flex items-start gap-2.5 border border-vermilion bg-vermilion-soft p-4 text-sm text-[#7c230e]">
+                <div className="flex items-start gap-2.5 border border-vermilion bg-vermilion-soft p-4 text-sm text-[#f58aa6]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
               ) : summary ? (
                 <div>
                   {/* Concise Overview Strip */}
-                  <div className="mb-4 border border-ink bg-obsidian p-5 text-paper">
-                    <span className="meta-label text-[#FF5C77]">Concise Overview</span>
-                    <p className="mt-2 text-sm leading-relaxed text-paper/90">{summary.overview}</p>
+                  <div className="pb-glass-panel mb-4 rounded-xl border border-vermilion/40 p-5 text-ink">
+                    <span className="meta-label text-vermilion">Concise Overview</span>
+                    <p className="mt-2 text-sm leading-relaxed text-ink">{summary.overview}</p>
                   </div>
 
                   <div className="mb-2 flex items-center justify-end gap-4">

@@ -114,7 +114,7 @@ export default function InAppReaderModal({
                     onClose();
                     onShowSummary(p);
                   }}
-                  className="inline-flex items-center gap-1 border border-vermilion/50 bg-vermilion-soft px-2.5 py-1.5 text-xs font-semibold text-vermilion hover:bg-vermilion hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-full border border-vermilion/50 bg-vermilion-soft px-3 py-1.5 text-xs font-semibold text-vermilion hover:bg-vermilion hover:text-[var(--accent-contrast)]"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Summary</span>
@@ -275,7 +275,7 @@ export default function InAppReaderModal({
                       <button
                         type="button"
                         onClick={() => setUseProxy((v) => !v)}
-                        className="border border-rule bg-white px-2 py-0.5 font-mono text-[10px] text-ink hover:border-ink"
+                        className="rounded-md border border-rule bg-plate px-2 py-0.5 font-mono text-[10px] text-ink hover:border-rule-strong"
                       >
                         {useProxy ? "Mode: In-app proxy" : "Mode: Direct embed"}
                       </button>
@@ -295,7 +295,7 @@ export default function InAppReaderModal({
                       </a>
                     </div>
                   </div>
-                  <div className="relative flex flex-1 flex-col bg-white">
+                  <div className="relative flex flex-1 flex-col bg-paper">
                     {pdfLoading && (
                       <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-ledger text-center px-6">
                         <Loader2 className="h-5 w-5 animate-spin text-vermilion" />
@@ -312,7 +312,7 @@ export default function InAppReaderModal({
                       src={useProxy ? `/api/paper/pdf?url=${encodeURIComponent(pdfLink)}` : pdfLink}
                       title={paper.title}
                       onLoad={() => setPdfLoading(false)}
-                      className="min-h-[520px] w-full flex-1 border-0 bg-white"
+                      className="min-h-[520px] w-full flex-1 border-0 bg-paper"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule bg-ledger px-4 py-2 text-[11px] text-ink-muted">

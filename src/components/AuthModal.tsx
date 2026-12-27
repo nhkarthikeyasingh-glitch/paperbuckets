@@ -220,7 +220,7 @@ export default function AuthModal({
               )}
 
               {errorMsg && (
-                <div className="mt-4 flex items-start gap-2 border border-vermilion bg-vermilion-soft px-3 py-2.5 text-xs text-[#7c230e]">
+                <div className="mt-4 flex items-start gap-2 border border-vermilion bg-vermilion-soft px-3 py-2.5 text-xs text-[#f58aa6]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>

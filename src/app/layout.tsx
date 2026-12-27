@@ -10,7 +10,10 @@ const hasRealGsc = Boolean(
 );
 
 export const viewport: Viewport = {
-  themeColor: "#FFFFFF",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#08090a" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f6fb" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -62,17 +65,31 @@ export const metadata: Metadata = {
   },
 };
 
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('pb_theme');
+    var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <link rel="stylesheet" href="/liquid-glass-ui/liquid-glass-ui.css" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
         />
         {/*
           Google Search Console verification:
@@ -80,7 +97,7 @@ export default function RootLayout({
         */}
         {hasRealGsc && <meta name="google-site-verification" content={gscToken} />}
       </head>
-      <body className="min-h-screen bg-white text-ink antialiased selection:bg-vermilion selection:text-white">
+      <body className="min-h-screen bg-paper text-ink antialiased selection:bg-vermilion selection:text-[var(--accent-contrast)]">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

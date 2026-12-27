@@ -68,7 +68,7 @@ export default function ResearchTimeline({
           y1={h - padBottom}
           x2={w - padX}
           y2={h - padBottom}
-          stroke="#0A0A0A"
+          stroke="var(--line-strong)"
           strokeWidth="1"
         />
 
@@ -94,8 +94,9 @@ export default function ResearchTimeline({
                 y={y}
                 width={barW}
                 height={barH}
-                fill={isActive ? "#E4002B" : isHov ? "#15803D" : "#0A0A0A"}
-                fillOpacity={isActive || isHov ? 1 : 0.78}
+                rx="3"
+                fill={isActive ? "var(--accent)" : isHov ? "var(--mint)" : "var(--ink)"}
+                fillOpacity={isActive || isHov ? 0.95 : 0.65}
               />
               {showLabel && (
                 <text
@@ -103,8 +104,8 @@ export default function ResearchTimeline({
                   y={h - 8}
                   textAnchor="middle"
                   fontSize="10"
-                  fontFamily="IBM Plex Mono, monospace"
-                  fill="#52525B"
+                  fontFamily="JetBrains Mono, monospace"
+                  fill="var(--mute)"
                 >
                   {pt.year}
                 </text>

@@ -171,7 +171,7 @@ export default function ResearchWorkspace() {
   return (
     <div className="bg-paper text-ink">
       {/* Masthead Search Strip */}
-      <section className="border-b border-ink bg-[#F7F7F8]">
+      <section className="pb-grid-bg border-b border-rule bg-ledger/60">
         <div className="mx-auto max-w-editorial px-4 py-10 sm:px-6 lg:px-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
@@ -265,7 +265,7 @@ export default function ResearchWorkspace() {
               )}
               <a
                 href="/#pb-live-fetch"
-                className="inline-flex items-center gap-1 border border-vermilion/40 bg-vermilion-soft px-2.5 py-1 font-mono text-[10px] text-vermilion transition hover:bg-vermilion hover:text-white"
+                className="inline-flex items-center gap-1 border border-vermilion/40 bg-vermilion-soft px-2.5 py-1 font-mono text-[10px] text-vermilion transition hover:bg-vermilion hover:text-[var(--accent-contrast)]"
               >
                 Fetch by DOI / arXiv / URL
               </a>
@@ -293,7 +293,7 @@ export default function ResearchWorkspace() {
                       ? "border-teal/40 bg-teal-soft text-teal"
                       : ps.status === "unconfigured"
                         ? "border-rule bg-ledger text-ink-muted"
-                        : "border-ochre/40 bg-[#FFFBEB] text-ochre"
+                        : "border-ochre/40 bg-ochre/10 text-ochre"
                   }`}
                 >
                   {ps.status === "ok" ? (
@@ -339,7 +339,7 @@ export default function ResearchWorkspace() {
 
         {/* Error state */}
         {!loading && error && (
-          <div className="flex flex-col items-start gap-3 border border-vermilion bg-vermilion-soft p-6 text-sm text-[#7c230e]">
+          <div className="flex flex-col items-start gap-3 border border-vermilion bg-vermilion-soft p-6 text-sm text-[#f58aa6]">
             <div className="flex items-center gap-2 font-semibold">
               <AlertCircle className="h-4 w-4" />
               <span>Search could not complete</span>

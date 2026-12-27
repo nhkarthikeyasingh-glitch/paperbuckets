@@ -11,13 +11,18 @@ import type {
   CitationFormat,
 } from "@/lib/types";
 import { exportMultipleCitations } from "@/lib/citations";
+import { usePathname } from "next/navigation";
 import AuthModal from "./AuthModal";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
+import AtomIntro from "./AtomIntro";
 
 interface AppContextValue {
   user: UserSession | null;
   authReady: boolean;
+  theme: "dark" | "light";
+  toggleTheme: () => void;
+  replayIntro: () => void;
   savedPaperIds: Set<string>;
   savedDatasetIds: Set<string>;
   collections: ResearchCollection[];
@@ -43,8 +48,12 @@ export function useApp() {
 }
 
 export default function AppProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [user, setUser] = useState<UserSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [introVisible, setIntroVisible] = useState(false);
+  const [introPlayToken, setIntroPlayToken] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
 
@@ -66,6 +75,77 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     const t = setTimeout(() => setToastMsg(null), 3200);
     return () => clearTimeout(t);
   }, [toastMsg]);
+
+  // Sync theme from DOM / localStorage + global pointer-tracked glass spotlight
+  useEffect(() => {
+    try {
+      const current = document.documentElement.getAttribute("data-theme");
+      const saved = localStorage.getItem("pb_theme");
+      const initial = saved === "light" || saved === "dark" ? saved : current === "light" ? "light" : "dark";
+      setTheme(initial);
+      document.documentElement.setAttribute("data-theme", initial);
+    } catch {
+      // ignore
+    }
+
+    // Play roaming-atoms intro once per session when entering on home page
+    try {
+      const seen = sessionStorage.getItem("pb_intro_seen");
+      if (!seen && window.location.pathname === "/") {
+        setIntroVisible(true);
+        setIntroPlayToken(1);
+      }
+    } catch {
+      // ignore
+    }
+
+    let raf = 0;
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      const card = target?.closest?.(".pb-glass, .pb-glass-panel") as HTMLElement | null;
+      if (!card) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${((e.clientX - rect.left) / Math.max(1, rect.width)) * 100}%`);
+        card.style.setProperty("--my", `${((e.clientY - rect.top) / Math.max(1, rect.height)) * 100}%`);
+      });
+    };
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onPointer);
+    };
+  }, []);
+
+  // Re-ensure theme attr stays in sync on route changes
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [pathname, theme]);
+
+  const toggleTheme = useCallback(() => {
+    const next: "dark" | "light" = theme === "dark" ? "light" : "dark";
+    const apply = () => {
+      setTheme(next);
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem("pb_theme", next);
+      } catch {
+        // ignore
+      }
+    };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === "function") {
+      doc.startViewTransition(apply);
+    } else {
+      apply();
+    }
+  }, [theme]);
+
+  const replayIntro = useCallback(() => {
+    setIntroPlayToken((n) => n + 1);
+    setIntroVisible(true);
+  }, []);
 
   const refreshLibrary = useCallback(async () => {
     try {
@@ -283,6 +363,9 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       value={{
         user,
         authReady,
+        theme,
+        toggleTheme,
+        replayIntro,
         savedPaperIds,
         savedDatasetIds,
         collections,
@@ -299,6 +382,14 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         toast,
       }}
     >
+      {introVisible && (
+        <AtomIntro
+          theme={theme}
+          playToken={introPlayToken}
+          onComplete={() => setIntroVisible(false)}
+        />
+      )}
+
       <div className="flex min-h-screen flex-col">
         <SiteHeader />
         <main className="flex-1">{children}</main>
@@ -313,21 +404,21 @@ export default function AppProvider({ children }: { children: React.ReactNode })
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 border border-ink bg-obsidian px-4 py-2.5 text-paper shadow-xl"
+            className="pb-glass fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-full border border-rule-strong px-5 py-2.5 text-ink"
           >
-            <span className="meta-label flex items-center gap-2 text-paper">
+            <span className="meta-label flex items-center gap-2 text-ink">
               <Scale className="h-3.5 w-3.5 text-vermilion" />
               {comparePapers.length} {comparePapers.length === 1 ? "Paper" : "Papers"} Selected
             </span>
             <button
               onClick={() => setCompareOpen(true)}
-              className="bg-vermilion px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#a63419]"
+              className="rounded-full bg-vermilion px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] transition hover:opacity-90"
             >
               Compare Matrix
             </button>
             <button
               onClick={clearCompare}
-              className="text-xs text-paper/60 transition hover:text-paper"
+              className="text-xs text-ink-muted transition hover:text-ink"
               aria-label="Clear comparison"
             >
               <X className="h-4 w-4" />
@@ -508,9 +599,9 @@ export default function AppProvider({ children }: { children: React.ReactNode })
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 20, opacity: 0 }}
-            className="fixed bottom-6 right-6 z-[70] flex items-center gap-2.5 border border-ink bg-obsidian px-4 py-3 text-xs font-medium text-paper shadow-lg"
+            className="pb-glass fixed bottom-6 right-6 z-[70] flex items-center gap-2.5 rounded-full border border-rule-strong px-4 py-2.5 text-xs font-medium text-ink"
           >
-            <Check className="h-3.5 w-3.5 text-[#5cc4a8]" />
+            <Check className="h-3.5 w-3.5 text-teal" />
             <span>{toastMsg}</span>
           </motion.div>
         )}

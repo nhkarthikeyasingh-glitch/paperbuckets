@@ -4,8 +4,9 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Scale, ArrowUpRight, LogOut } from "lucide-react";
+import { Menu, X, Scale, ArrowUpRight, LogOut, Sun, Moon, Sparkles } from "lucide-react";
 import { useApp } from "./AppProvider";
+import LiquidWaveButton from "./LiquidWaveButton";
 
 const NAV_LINKS = [
   { href: "/research", label: "Research" },
@@ -15,7 +16,7 @@ const NAV_LINKS = [
   { href: "/settings", label: "API Status" },
 ];
 
-export function BrandMark({ className = "h-6 w-6" }: { className?: string }) {
+export function BrandMark({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 28 28"
@@ -24,28 +25,30 @@ export function BrandMark({ className = "h-6 w-6" }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect width="28" height="28" fill="#0A0A0A" />
-      <rect x="5" y="6" width="18" height="3" fill="#FFFFFF" />
-      <rect x="5" y="12.5" width="11" height="3" fill="#E4002B" />
-      <rect x="18" y="12.5" width="5" height="3" fill="#FFFFFF" />
-      <rect x="5" y="19" width="7" height="3" fill="#FFFFFF" />
-      <rect x="14" y="19" width="9" height="3" fill="#FFFFFF" />
+      <rect
+        x="1"
+        y="1"
+        width="26"
+        height="26"
+        rx="7"
+        fill="var(--obsidian)"
+        stroke="var(--accent)"
+        strokeWidth="1.4"
+        strokeOpacity="0.8"
+      />
+      <rect x="6" y="7" width="16" height="3" rx="1.5" fill="var(--accent)" />
+      <rect x="6" y="12.5" width="9.5" height="3" rx="1.5" fill="var(--mint)" />
+      <rect x="17.5" y="12.5" width="4.5" height="3" rx="1.5" fill="#f4f5f8" />
+      <rect x="6" y="18" width="6.5" height="3" rx="1.5" fill="#f4f5f8" />
+      <rect x="14.5" y="18" width="7.5" height="3" rx="1.5" fill="var(--accent)" />
     </svg>
   );
 }
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  const { user, openAuth, logout, comparePapers, openCompareDrawer } = useApp();
+  const { user, theme, toggleTheme, replayIntro, openAuth, logout, comparePapers, openCompareDrawer } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -53,25 +56,21 @@ export default function SiteHeader() {
 
   return (
     <>
-      <header
-        className={`sticky top-0 z-40 w-full border-b bg-white transition-colors duration-150 ${
-          scrolled ? "border-ink" : "border-rule"
-        }`}
-      >
-        <div className="mx-auto flex h-16 max-w-editorial items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-          {/* Pure Swiss brand lockup */}
+      <header className="sticky top-0 z-40 w-full px-3 pt-3 sm:px-6">
+        <div className="pb-nav-pill mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-3 rounded-full px-3.5 sm:px-5">
+          {/* Brand lockup */}
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 text-ink transition-opacity hover:opacity-80"
+            className="flex shrink-0 items-center gap-2.5 text-ink transition-opacity hover:opacity-85"
           >
-            <BrandMark className="h-6 w-6" />
-            <span className="whitespace-nowrap text-[17px] font-bold tracking-[-0.03em]">
+            <BrandMark className="h-7 w-7" />
+            <span className="whitespace-nowrap font-display text-[16.5px] font-bold tracking-[-0.03em]">
               PaperBuckets
             </span>
           </Link>
 
-          {/* Desktop nav (>=1024px) */}
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
+          {/* Desktop floating glass nav */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
             {NAV_LINKS.map((link) => {
               const active =
                 pathname === link.href ||
@@ -80,79 +79,111 @@ export default function SiteHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative whitespace-nowrap py-1 text-[13.5px] font-medium transition-colors ${
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
                     active ? "text-ink" : "text-ink-muted hover:text-ink"
                   }`}
                 >
-                  {link.label}
                   {active && (
                     <motion.span
-                      layoutId="pb-nav-underline"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-vermilion"
+                      layoutId="pb-nav-pill-active"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 z-0 rounded-full border border-rule-strong bg-vermilion-soft"
                     />
                   )}
+                  <span className="relative z-10">{link.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Desktop actions */}
-          <div className="hidden shrink-0 items-center gap-3 lg:flex">
+          {/* Desktop right controls */}
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {comparePapers.length > 0 && (
               <button
                 onClick={openCompareDrawer}
-                className="inline-flex whitespace-nowrap items-center gap-1.5 border border-ink px-2.5 py-1.5 font-mono text-[11px] font-medium text-ink transition hover:bg-ink hover:text-white"
+                className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-rule-strong bg-vermilion-soft px-3 py-1.5 font-mono text-[11px] font-medium text-ink transition hover:scale-105"
               >
                 <Scale className="h-3.5 w-3.5 text-vermilion" />
-                Compare ({comparePapers.length})
+                {comparePapers.length}
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={replayIntro}
+              title="Replay atom merge intro"
+              aria-label="Replay atom merge intro"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rule text-ink-muted transition hover:border-vermilion hover:text-vermilion active:scale-90"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule px-2.5 text-[11px] font-mono text-ink-muted transition hover:border-rule-strong hover:text-ink active:scale-95"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-3.5 w-3.5 text-[#f2c27b]" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-vermilion" />
+              )}
+              <span className="hidden xl:inline">{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
+
             {user ? (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <Link
                   href="/library"
-                  className="max-w-[165px] truncate border border-rule bg-ledger px-2.5 py-1.5 font-mono text-[11px] text-ink transition hover:border-ink"
+                  className="max-w-[140px] truncate rounded-full border border-rule bg-ledger px-3 py-1.5 font-mono text-[11px] text-ink transition hover:border-rule-strong"
                 >
                   {user.email}
                 </Link>
                 <button
                   onClick={logout}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted transition hover:text-vermilion"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rule text-ink-muted transition hover:border-vermilion hover:text-vermilion"
                   aria-label="Sign out"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => openAuth("login")}
-                  className="whitespace-nowrap text-[13.5px] font-medium text-ink-muted transition hover:text-ink"
+                  className="whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium text-ink-muted transition hover:text-ink"
                 >
                   Sign in
                 </button>
-                <button
-                  onClick={() => openAuth("signup")}
-                  className="btn-wipe inline-flex whitespace-nowrap items-center gap-1 border border-ink bg-ink px-4 py-2 text-[12.5px] font-semibold text-white transition"
-                >
+                <LiquidWaveButton variant="primary" showBrackets={false} onClick={() => openAuth("signup")} className="rounded-full px-4 py-1.5 text-[12.5px]">
                   Sign up
                   <ArrowUpRight className="h-3.5 w-3.5" />
-                </button>
+                </LiquidWaveButton>
               </div>
             )}
           </div>
 
-          {/* Mobile/tablet menu button */}
-          <button
-            onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex items-center justify-center border border-rule p-2 text-ink lg:hidden"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          {/* Mobile/tablet controls */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rule text-ink transition hover:border-rule-strong"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4 text-[#f2c27b]" /> : <Moon className="h-4 w-4 text-vermilion" />}
+            </button>
+            <button
+              onClick={() => setMobileOpen((v) => !v)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rule text-ink"
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -162,25 +193,25 @@ export default function SiteHeader() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-[#0a0a0a]/60 backdrop-blur-[1px] lg:hidden"
+            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm lg:hidden"
             onClick={() => setMobileOpen(false)}
           >
             <motion.div
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="ml-auto flex h-full w-[82%] max-w-xs flex-col justify-between border-l border-ink bg-white p-6"
+              className="pb-glass-panel ml-auto flex h-full w-[82%] max-w-xs flex-col justify-between rounded-l-2xl p-6"
             >
               <div>
-                <div className="mb-8 flex items-center justify-between border-b border-rule pb-4">
-                  <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                    <BrandMark className="h-5 w-5" /> PaperBuckets
+                <div className="mb-6 flex items-center justify-between border-b border-rule pb-4">
+                  <span className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink">
+                    <BrandMark className="h-6 w-6" /> PaperBuckets
                   </span>
                   <button
                     onClick={() => setMobileOpen(false)}
-                    className="border border-rule p-1.5 text-ink"
+                    className="rounded-full border border-rule p-1.5 text-ink"
                     aria-label="Close navigation menu"
                   >
                     <X className="h-4 w-4" />
@@ -195,21 +226,32 @@ export default function SiteHeader() {
                         key={link.href}
                         initial={{ opacity: 0, x: 14 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.035 * idx, duration: 0.24 }}
+                        transition={{ delay: 0.03 * idx, duration: 0.22 }}
                       >
                         <Link
                           href={link.href}
-                          className={`flex items-center justify-between py-3.5 text-xl font-semibold tracking-tight ${
+                          className={`flex items-center justify-between py-3.5 font-display text-lg font-semibold tracking-tight ${
                             active ? "text-vermilion" : "text-ink"
                           }`}
                         >
                           <span>{link.label}</span>
-                          {active && <span className="h-2 w-2 bg-vermilion" aria-hidden="true" />}
+                          {active && <span className="h-2 w-2 rounded-full bg-vermilion" aria-hidden="true" />}
                         </Link>
                       </motion.div>
                     );
                   })}
                 </nav>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    replayIntro();
+                  }}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-rule py-2.5 font-mono text-xs text-ink hover:border-vermilion hover:text-vermilion"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Replay atom intro
+                </button>
               </div>
 
               <div className="border-t border-rule pt-5">
@@ -221,7 +263,7 @@ export default function SiteHeader() {
                         setMobileOpen(false);
                         logout();
                       }}
-                      className="w-full border border-ink px-4 py-2.5 text-xs font-semibold text-ink transition hover:bg-vermilion hover:text-white hover:border-vermilion"
+                      className="w-full rounded-full border border-rule-strong px-4 py-2.5 text-xs font-semibold text-ink transition hover:bg-vermilion hover:text-[var(--accent-contrast)]"
                     >
                       Sign out
                     </button>
@@ -233,7 +275,7 @@ export default function SiteHeader() {
                         setMobileOpen(false);
                         openAuth("login");
                       }}
-                      className="border border-ink py-2.5 text-xs font-semibold text-ink"
+                      className="rounded-full border border-rule-strong py-2.5 text-xs font-semibold text-ink"
                     >
                       Sign in
                     </button>
@@ -242,7 +284,7 @@ export default function SiteHeader() {
                         setMobileOpen(false);
                         openAuth("signup");
                       }}
-                      className="bg-ink py-2.5 text-xs font-semibold text-white"
+                      className="rounded-full bg-vermilion py-2.5 text-xs font-semibold text-[var(--accent-contrast)]"
                     >
                       Sign up
                     </button>
