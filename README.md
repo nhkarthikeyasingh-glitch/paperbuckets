@@ -2,6 +2,9 @@
 
 **Free deep-research discovery, dynamic approach segregation, and dataset exploration workspace.**
 
+- **Live Production URL:** https://paperbuckets.vercel.app
+- **GitHub Repository:** https://github.com/nhkarthikeyasingh-glitch/paperbuckets
+
 PaperBuckets pairs a dual-theme (**Dark Midnight Indigo** & **Crisp Light Lab**) liquid glass UI with a roaming-atoms logo merge intro, compiler-inspired laser-scan buttons, live federated academic APIs, direct DOI/arXiv/PMID/OpenAlex/URL paper fetching, an SSRF-safe open-access PDF proxy, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
 
 ---
