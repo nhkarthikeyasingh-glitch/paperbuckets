@@ -2,7 +2,7 @@
 
 **Free deep-research discovery, dynamic approach segregation, and dataset exploration workspace.**
 
-PaperBuckets pairs a Swiss-inspired precision research interface (*pure white surface, sharp hairline rules, Swiss Red accent, grotesque typography*) with live federated academic APIs, direct DOI/arXiv/PMID/OpenAlex/URL paper fetching, an SSRF-safe open-access PDF proxy, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
+PaperBuckets pairs a dual-theme (**Dark Midnight Indigo** & **Crisp Light Lab**) liquid glass UI with a roaming-atoms logo merge intro, compiler-inspired laser-scan buttons, live federated academic APIs, direct DOI/arXiv/PMID/OpenAlex/URL paper fetching, an SSRF-safe open-access PDF proxy, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
 
 ---
 
@@ -10,7 +10,7 @@ PaperBuckets pairs a Swiss-inspired precision research interface (*pure white su
 
 | Route | Purpose |
 | :--- | :--- |
-| `/` | Swiss live fetch desk: dual-mode bar (**Search by topic** across 6 academic APIs inline, or **Fetch by DOI / arXiv / PMID / OpenAlex / URL** via `POST /api/paper/fetch`), connected API index, approach segregation preview, reading modes, dataset archives, and direct in-app reader/summary modals. |
+| `/` | Atmospheric research desk: roaming-atoms → **PaperBuckets** logo merge intro, dual-mode bar (**Search by topic** across 6 academic APIs inline, or **Fetch by DOI / arXiv / PMID / OpenAlex / URL** via `POST /api/paper/fetch`), dark/light theme toggle, approach segregation stage, 5-layer pipeline spine, dataset archives, and direct in-app reader/summary modals. |
 | `/research` | Full research discovery workspace: **OpenAlex**, **arXiv**, **Crossref**, **Semantic Scholar**, **Europe PMC**, and **DOAJ** (+ optional Tavily/Brave) in parallel, live provider statuses, deduplication counts, dynamic multi-bucket segregation, publication timeline SVG chart, filters (source, author, year, open access), sorting, Load More, batch BibTeX export, and Google Scholar external launcher. |
 | `/papers/[id]` | Shareable paper detail folio: complete metadata, affiliations, embedded open-access PDF viewer via `/api/paper/pdf`, cached 14-section summary, citation exporter (BibTeX, APA 7th, IEEE, MLA 9th, RIS), related literature, linked datasets, collection assignment, and private reading notes. |
 | `/datasets` | Dedicated dataset discovery across **Hugging Face**, **OpenML**, **Zenodo**, **Figshare**, and **Harvard Dataverse**, with verified metadata separated cleanly from heuristic ML suitability guidance. |
@@ -37,9 +37,9 @@ PaperBuckets pairs a Swiss-inspired precision research interface (*pure white su
 ## Tech Stack
 
 - **Framework:** Next.js 15 (App Router), React 18, TypeScript, Tailwind CSS
-- **Typography:** `Plus Jakarta Sans` (display & UI/reading), `IBM Plex Mono` (DOIs, IDs, tabular indices) loaded via Google Fonts `<link>` in `src/app/layout.tsx`
-- **Motion:** `gsap` + `ScrollTrigger`, `framer-motion`, bespoke SVG publication timeline — honoring `prefers-reduced-motion`
-- **Database:** Built-in WAL-mode `node:sqlite` (`paperbuckets.db`) for zero-config local execution; `prisma/schema.prisma` included for PostgreSQL (Neon / Supabase) deployment
+- **Typography:** `Space Grotesk` (display), `Inter` (body/UI), `JetBrains Mono` (DOIs, IDs, telemetry) loaded via Google Fonts `<link>` in `src/app/layout.tsx`
+- **UI & Motion:** Bundled WebGL2 `liquid-glass-ui` engine (`public/liquid-glass-ui/` with MIT `LICENSE`), dual dark/light CSS token system (`--pb-*`), custom roaming-atoms merge `<canvas>` (`AtomIntro.tsx`), ambient constellation canvas, `gsap` + `ScrollTrigger`, `framer-motion` — honoring `prefers-reduced-motion`
+- **Database:** Built-in WAL-mode `node:sqlite` (`paperbuckets.db` locally; automatically switches to `/tmp/paperbuckets.db` on Vercel serverless); `prisma/schema.prisma` included for persistent PostgreSQL (Neon / Supabase) deployments
 - **Validation & Security:** `zod`, `bcryptjs` hashing for passwords and 6-digit OTPs, HTTP-only cookies, OTP attempt cap (5) & 60s resend cooldown
 
 ---
@@ -84,6 +84,15 @@ All six core academic APIs, Unpaywall, and all five dataset APIs work **without*
 - Clean `<title>` templates, meta descriptions, canonical links, Open Graph & Twitter tags.
 - `public/robots.txt` allows `/`, `/research`, `/datasets`, `/about` and disallows `/api/`, `/library`, `/settings`.
 - Dynamic `/sitemap.xml` emits public routes and topic URLs based on `NEXT_PUBLIC_APP_URL`.
+
+---
+
+## Deployment (Vercel + GitHub)
+
+1. Push this repository to GitHub (`main` branch).
+2. Import `nhkarthikeyasingh-glitch/paperbuckets` in **Vercel → Add New → Project** (Framework: **Next.js**, Root Directory: `./`).
+3. Add environment variables in Vercel Project Settings (at minimum `NEXT_PUBLIC_APP_URL` set to your `.vercel.app` URL and a strong random `AUTH_SECRET`).
+4. Note on runtime persistence: PaperBuckets runs out-of-the-box on Vercel Node.js 22+ using ephemeral `/tmp/paperbuckets.db` for caching and API routes. For persistent user accounts, saved library items, and search history across serverless cold starts, connect a free PostgreSQL database (Neon or Supabase) via `DATABASE_URL` and run Prisma migrations against `prisma/schema.prisma`.
 
 ---
 

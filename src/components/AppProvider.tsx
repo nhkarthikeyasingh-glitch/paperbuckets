@@ -88,15 +88,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       // ignore
     }
 
-    // Play roaming-atoms intro once per session when entering on home page
-    try {
-      const seen = sessionStorage.getItem("pb_intro_seen");
-      if (!seen && window.location.pathname === "/") {
-        setIntroVisible(true);
-        setIntroPlayToken(1);
-      }
-    } catch {
-      // ignore
+    // Play roaming-atoms intro on every fresh load/refresh of the home page
+    // (AppProvider stays mounted on client-side SPA nav, so clicking tabs won't replay it)
+    if (window.location.pathname === "/") {
+      setIntroVisible(true);
+      setIntroPlayToken(1);
     }
 
     let raf = 0;

@@ -1,4 +1,5 @@
-import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type {
   PaperItem,
@@ -9,11 +10,31 @@ import type {
   PaperNote,
 } from "./types";
 
-const DB_PATH = path.join(process.cwd(), "paperbuckets.db");
+// On Vercel / serverless environments the project directory is read-only,
+// so store the ephemeral SQLite cache in os.tmpdir() (/tmp).
+function resolveDbPath(): string {
+  if (process.env.SQLITE_DB_PATH) return process.env.SQLITE_DB_PATH;
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), "paperbuckets.db");
+  }
+  const localPath = path.join(process.cwd(), "paperbuckets.db");
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    return localPath;
+  } catch {
+    return path.join(os.tmpdir(), "paperbuckets.db");
+  }
+}
 
-let dbInstance: DatabaseSync | null = null;
+const DB_PATH = resolveDbPath();
 
-export function getDb(): DatabaseSync {
+// Load node:sqlite lazily via require so build-time static analysis works on all Node versions
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
+
+let dbInstance: InstanceType<typeof DatabaseSync> | null = null;
+
+export function getDb(): InstanceType<typeof DatabaseSync> {
   if (!dbInstance) {
     dbInstance = new DatabaseSync(DB_PATH);
     dbInstance.exec("PRAGMA journal_mode = WAL;");
@@ -24,7 +45,7 @@ export function getDb(): DatabaseSync {
   return dbInstance;
 }
 
-function safeAddColumn(db: DatabaseSync, table: string, column: string, definition: string) {
+function safeAddColumn(db: InstanceType<typeof DatabaseSync>, table: string, column: string, definition: string) {
   try {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!cols.some((c) => c.name === column)) {
@@ -35,7 +56,7 @@ function safeAddColumn(db: DatabaseSync, table: string, column: string, definiti
   }
 }
 
-function initializeSchema(db: DatabaseSync) {
+function initializeSchema(db: InstanceType<typeof DatabaseSync>) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
