@@ -35,6 +35,12 @@ export default function InAppReaderModal({
   const [tab, setTab] = useState<"meta" | "pdf">("meta");
   const [inspecting, setInspecting] = useState(false);
   const [details, setDetails] = useState<any>(null);
+  const [useProxy, setUseProxy] = useState(true);
+  const [pdfLoading, setPdfLoading] = useState(true);
+
+  useEffect(() => {
+    setPdfLoading(true);
+  }, [paper?.id, useProxy]);
 
   useEffect(() => {
     if (!paper) return;
@@ -63,7 +69,7 @@ export default function InAppReaderModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/75 p-2 backdrop-blur-[2px] sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]/75 p-2 backdrop-blur-[2px] sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -263,22 +269,65 @@ export default function InAppReaderModal({
                 </div>
               ) : pdfLink ? (
                 <div className="flex h-full flex-col border border-ink bg-plate">
-                  <div className="flex items-center justify-between border-b border-rule bg-ledger px-4 py-2 text-xs">
-                    <span className="meta-label text-teal">Embedded Open-Access PDF</span>
-                    <a
-                      href={pdfLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-ink hover:text-vermilion"
-                    >
-                      <Download className="h-3.5 w-3.5" /> Open / Download PDF ↗
-                    </a>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-ledger px-4 py-2 text-xs">
+                    <span className="meta-label text-teal">Open-Access PDF</span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setUseProxy((v) => !v)}
+                        className="border border-rule bg-white px-2 py-0.5 font-mono text-[10px] text-ink hover:border-ink"
+                      >
+                        {useProxy ? "Mode: In-app proxy" : "Mode: Direct embed"}
+                      </button>
+                      <a
+                        href={`/api/paper/pdf?url=${encodeURIComponent(pdfLink)}&download=1`}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-ink hover:text-vermilion"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Download
+                      </a>
+                      <a
+                        href={pdfLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-[11px] text-cobalt hover:underline"
+                      >
+                        Original PDF ↗
+                      </a>
+                    </div>
                   </div>
-                  <iframe
-                    src={pdfLink}
-                    title={paper.title}
-                    className="w-full flex-1 border-0 bg-white"
-                  />
+                  <div className="relative flex flex-1 flex-col bg-white">
+                    {pdfLoading && (
+                      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-ledger text-center px-6">
+                        <Loader2 className="h-5 w-5 animate-spin text-vermilion" />
+                        <p className="font-mono text-xs text-ink">
+                          Loading open-access PDF…
+                        </p>
+                        <p className="max-w-sm text-[11px] text-ink-muted">
+                          Streaming via SSRF-safe proxy. If your browser blocks inline PDFs, use Download or Original PDF above.
+                        </p>
+                      </div>
+                    )}
+                    <iframe
+                      key={`${paper.id}-${useProxy ? "proxy" : "direct"}`}
+                      src={useProxy ? `/api/paper/pdf?url=${encodeURIComponent(pdfLink)}` : pdfLink}
+                      title={paper.title}
+                      onLoad={() => setPdfLoading(false)}
+                      className="min-h-[520px] w-full flex-1 border-0 bg-white"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule bg-ledger px-4 py-2 text-[11px] text-ink-muted">
+                    <span>Inline preview depends on your browser&apos;s built-in PDF viewer.</span>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={`/api/paper/pdf?url=${encodeURIComponent(pdfLink)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-ink underline underline-offset-4 hover:text-vermilion"
+                      >
+                        Open PDF tab ↗
+                      </a>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="mx-auto flex max-w-md flex-col items-center justify-center border border-dashed border-ink bg-plate p-10 text-center my-12">

@@ -252,22 +252,43 @@ export default function PaperDetailPage() {
               <div className="flex items-center justify-between border-b border-rule bg-ledger px-4 py-2.5 text-xs">
                 <span className="meta-label text-teal">Embedded Open-Access PDF</span>
                 {paper.pdfUrl && (
-                  <a
-                    href={paper.pdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-[11px] text-ink hover:text-vermilion"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Download ↗
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={`/api/paper/pdf?url=${encodeURIComponent(paper.pdfUrl)}&download=1`}
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-ink hover:text-vermilion"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Download
+                    </a>
+                    <a
+                      href={paper.pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[11px] text-cobalt hover:underline"
+                    >
+                      Original PDF ↗
+                    </a>
+                  </div>
                 )}
               </div>
               {paper.pdfUrl ? (
-                <iframe
-                  src={paper.pdfUrl}
-                  title={paper.title}
-                  className="h-[680px] w-full border-0 bg-white"
-                />
+                <>
+                  <iframe
+                    src={`/api/paper/pdf?url=${encodeURIComponent(paper.pdfUrl)}`}
+                    title={paper.title}
+                    className="min-h-[600px] h-[680px] w-full border-0 bg-white"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule bg-ledger px-4 py-2 text-[11px] text-ink-muted">
+                    <span>Inline PDF rendering depends on your browser&apos;s PDF plugin.</span>
+                    <a
+                      href={`/api/paper/pdf?url=${encodeURIComponent(paper.pdfUrl)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-ink underline underline-offset-4 hover:text-vermilion"
+                    >
+                      Open proxied PDF in new tab ↗
+                    </a>
+                  </div>
+                </>
               ) : (
                 <div className="p-10 text-center">
                   <AlertTriangle className="mx-auto mb-2 h-6 w-6 text-ochre" />
@@ -289,7 +310,7 @@ export default function PaperDetailPage() {
                   <Link
                     key={rp.id}
                     href={`/papers/${encodeURIComponent(rp.id)}`}
-                    className="block py-4 transition hover:bg-[#ede8dd]/80 hover:px-3"
+                    className="block py-4 transition hover:bg-[#F7F7F8] hover:px-3"
                   >
                     <h3 className="font-display text-xl text-ink">{rp.title}</h3>
                     <p className="mt-1 font-mono text-[11px] text-ink-muted">

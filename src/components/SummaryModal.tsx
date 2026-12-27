@@ -138,7 +138,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
           className="flex w-full items-center justify-between gap-3 text-left"
         >
           <span className="flex items-baseline gap-3">
-            <span className="font-mono text-[11px]" style={{ color: accent || "#C44323" }}>
+            <span className="font-mono text-[11px]" style={{ color: accent || "#E4002B" }}>
               {num}
             </span>
             <span className="font-display text-xl text-ink">{title}</span>
@@ -161,7 +161,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/70 p-2 backdrop-blur-[2px] sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]/70 p-2 backdrop-blur-[2px] sm:p-5"
           onClick={onClose}
         >
           <motion.div
@@ -234,7 +234,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                 <div>
                   {/* Concise Overview Strip */}
                   <div className="mb-4 border border-ink bg-obsidian p-5 text-paper">
-                    <span className="meta-label text-[#e06a4b]">Concise Overview</span>
+                    <span className="meta-label text-[#FF5C77]">Concise Overview</span>
                     <p className="mt-2 text-sm leading-relaxed text-paper/90">{summary.overview}</p>
                   </div>
 
@@ -258,7 +258,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                   <Section id="background" num="01" title="Research Background">
                     <p>{summary.background}</p>
                   </Section>
-                  <Section id="problem" num="02" title="Problem Statement" accent="#C44323">
+                  <Section id="problem" num="02" title="Problem Statement" accent="#E4002B">
                     <p className="text-ink font-medium">{summary.problem}</p>
                   </Section>
                   <Section id="objectives" num="03" title="Research Objectives">
@@ -267,7 +267,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                   <Section id="existing" num="04" title="Existing Methods">
                     <p>{summary.existingMethods}</p>
                   </Section>
-                  <Section id="methodology" num="05" title="Proposed Methodology" accent="#1B5E52">
+                  <Section id="methodology" num="05" title="Proposed Methodology" accent="#15803D">
                     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="border border-rule bg-plate p-3">
                         <dt className="meta-label text-[10px] text-teal">Input Data</dt>
@@ -306,7 +306,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                   <Section id="dataset" num="08" title="Dataset &amp; Experimental Setup">
                     <p>{summary.datasetAndSetup}</p>
                   </Section>
-                  <Section id="results" num="09" title="Results &amp; Key Findings" accent="#1B5E52">
+                  <Section id="results" num="09" title="Results &amp; Key Findings" accent="#15803D">
                     <p className="text-ink font-medium">{summary.resultsAndFindings}</p>
                   </Section>
                   <Section id="comparison" num="10" title="Comparison with Existing Methods">
@@ -325,7 +325,7 @@ export default function SummaryModal({ paper, onClose, onOpenInApp }: SummaryMod
                   <Section id="future" num="13" title="Future Scope">
                     <p>{summary.futureScope}</p>
                   </Section>
-                  <Section id="takeaway" num="14" title="Final Takeaway" accent="#274C77">
+                  <Section id="takeaway" num="14" title="Final Takeaway" accent="#002FA7">
                     <p className="text-ink font-medium">{summary.finalTakeaway}</p>
                   </Section>
                 </div>

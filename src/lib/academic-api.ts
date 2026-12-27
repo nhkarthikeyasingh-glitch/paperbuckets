@@ -561,7 +561,164 @@ async function fetchCrossref(query: string): Promise<ProviderResult> {
   }
 }
 
-// 5. Optional Web Discovery (Tavily or Brave Search API if env keys are set)
+// 5. Europe PMC API (free public, strong biomedical/life-science OA PDF coverage)
+async function fetchEuropePmc(query: string): Promise<ProviderResult> {
+  const start = Date.now();
+  try {
+    const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(
+      query
+    )}&format=json&pageSize=10&resultType=core`;
+    const res = await fetchWithTimeout(url, { next: { revalidate: 1800 } }, 7500);
+    const latencyMs = Date.now() - start;
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "Europe PMC", status: "error", count: 0, latencyMs, message: `HTTP ${res.status}` },
+      };
+    }
+    const data = await res.json();
+    const results = Array.isArray(data?.resultList?.result) ? data.resultList.result : [];
+    const papers: PaperItem[] = results
+      .filter((item: any) => item?.title)
+      .map((item: any): PaperItem => {
+        const title = stripTags(String(item.title));
+        const doi = cleanDoi(item.doi);
+        const pmcid = item.pmcid || null;
+        const pdfUrl = pmcid
+          ? `https://europepmc.org/backend/ptpmcrender.fcgi?accid=${encodeURIComponent(pmcid)}&blobtype=pdf`
+          : null;
+        const authors = item.authorString
+          ? String(item.authorString).split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        const abstract = item.abstractText ? stripTags(String(item.abstractText)) : "";
+        const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
+        return {
+          id: stableId("epmc", item.id || doi || title),
+          title,
+          authors,
+          year: item.pubYear ? parseInt(String(item.pubYear), 10) : null,
+          venue: item.journalTitle || "Europe PMC",
+          publicationType: "journal-article",
+          doi,
+          arxivId: null,
+          url: doi
+            ? `https://doi.org/${doi}`
+            : item.pmid
+              ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/`
+              : `https://europepmc.org/article/MED/${item.id}`,
+          pdfUrl,
+          abstract,
+          citationCount: typeof item.citedByCount === "number" ? item.citedByCount : null,
+          sources: ["Europe PMC"],
+          category: "Unclassified",
+          categorySlug: "other-unclassified",
+          categoryColor: "#52525B",
+          categories: [],
+          categorySlugs: [],
+          openAccess: Boolean(pdfUrl || item.isOpenAccess === "Y"),
+          isOpenAccessPdf: Boolean(pdfUrl),
+          associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+          sourceKind: "academic",
+        };
+      });
+    return {
+      papers,
+      status: { name: "Europe PMC", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "Europe PMC",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
+  }
+}
+
+// 6. DOAJ (Directory of Open Access Journals — free public API, zero key)
+async function fetchDoaj(query: string): Promise<ProviderResult> {
+  const start = Date.now();
+  try {
+    const url = `https://doaj.org/api/search/articles/${encodeURIComponent(query)}?pageSize=8`;
+    const res = await fetchWithTimeout(url, { next: { revalidate: 1800 } }, 7500);
+    const latencyMs = Date.now() - start;
+    if (!res.ok) {
+      return {
+        papers: [],
+        status: { name: "DOAJ", status: "error", count: 0, latencyMs, message: `HTTP ${res.status}` },
+      };
+    }
+    const data = await res.json();
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const papers: PaperItem[] = results
+      .filter((r: any) => r?.bibjson?.title)
+      .map((r: any): PaperItem => {
+        const b = r.bibjson;
+        const title = stripTags(String(b.title));
+        const doiObj = Array.isArray(b.identifier)
+          ? b.identifier.find((id: any) => id?.type?.toLowerCase() === "doi")
+          : null;
+        const doi = cleanDoi(doiObj?.id);
+        const fulltext = Array.isArray(b.link)
+          ? b.link.find((l: any) => l?.type === "fulltext")?.url || null
+          : null;
+        const pdfUrl =
+          typeof fulltext === "string" && /\.pdf(\?|$)/i.test(fulltext) ? fulltext : null;
+        const authors = Array.isArray(b.author)
+          ? b.author.map((a: any) => a?.name).filter(Boolean)
+          : [];
+        const abstract = b.abstract ? stripTags(String(b.abstract)) : "";
+        const year = b.year ? parseInt(String(b.year), 10) : null;
+        const mentioned = extractMentionedDatasets(`${title} ${abstract}`);
+        return {
+          id: stableId("doaj", r.id || doi || title),
+          title,
+          authors,
+          year: year && Number.isFinite(year) ? year : null,
+          venue: b.journal?.title || "DOAJ Open-Access Journal",
+          publicationType: "journal-article",
+          doi,
+          arxivId: null,
+          url: doi ? `https://doi.org/${doi}` : fulltext || `https://doaj.org/article/${r.id}`,
+          pdfUrl,
+          abstract,
+          citationCount: null,
+          sources: ["DOAJ"],
+          category: "Unclassified",
+          categorySlug: "other-unclassified",
+          categoryColor: "#52525B",
+          categories: [],
+          categorySlugs: [],
+          openAccess: true,
+          isOpenAccessPdf: Boolean(pdfUrl),
+          keyInsights: Array.isArray(b.keywords) ? b.keywords.slice(0, 4) : [],
+          associatedDatasets: mentioned.length > 0 ? mentioned : undefined,
+          sourceKind: "academic",
+        };
+      });
+    return {
+      papers,
+      status: { name: "DOAJ", status: "ok", count: papers.length, latencyMs },
+    };
+  } catch (err: any) {
+    return {
+      papers: [],
+      status: {
+        name: "DOAJ",
+        status: err?.name === "AbortError" ? "timeout" : "error",
+        count: 0,
+        latencyMs: Date.now() - start,
+        message: err?.name === "AbortError" ? "Timed out" : "Request failed",
+      },
+    };
+  }
+}
+
+// 7. Optional Web Discovery (Tavily or Brave Search API if env keys are set)
 async function fetchWebDiscovery(query: string): Promise<ProviderResult> {
   const start = Date.now();
   const tavilyKey = process.env.TAVILY_API_KEY;
@@ -776,6 +933,8 @@ export async function searchAcademicPapers(query: string): Promise<{
     fetchArxiv(cleanQuery),
     fetchSemanticScholar(cleanQuery),
     fetchCrossref(cleanQuery),
+    fetchEuropePmc(cleanQuery),
+    fetchDoaj(cleanQuery),
     fetchWebDiscovery(cleanQuery),
   ]);
 

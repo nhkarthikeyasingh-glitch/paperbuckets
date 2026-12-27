@@ -144,7 +144,7 @@ export default function AuthModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/70 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]/70 p-4 backdrop-blur-[2px]"
           onClick={onClose}
         >
           <motion.div

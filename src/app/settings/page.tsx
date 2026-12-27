@@ -52,7 +52,7 @@ export default function SettingsPage() {
 
   return (
     <div className="bg-paper text-ink">
-      <section className="border-b border-ink bg-[#ede8dd]/75">
+      <section className="border-b border-ink bg-[#F7F7F8]">
         <div className="mx-auto max-w-editorial px-4 py-10 sm:px-6 lg:px-10">
           <span className="meta-label text-cobalt">System Diagnostics</span>
           <h1 className="display-chapter mt-2">Provider Status &amp; Settings</h1>

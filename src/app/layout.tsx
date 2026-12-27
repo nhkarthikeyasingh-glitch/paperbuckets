@@ -10,7 +10,7 @@ const hasRealGsc = Boolean(
 );
 
 export const viewport: Viewport = {
-  themeColor: "#f6f3ec",
+  themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
 };
@@ -18,19 +18,20 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
+    default: "PaperBuckets — Research Paper Search, Direct Fetch & Approach Buckets",
     template: "%s · PaperBuckets",
   },
   description:
-    "PaperBuckets is a free deep-research workspace that gathers academic papers from OpenAlex, arXiv, Semantic Scholar, and Crossref, organizes literature into dynamic sub-approach buckets, links real ML datasets, and offers in-app reading with grounded summaries.",
+    "PaperBuckets fetches real research papers from OpenAlex, arXiv, Crossref, Semantic Scholar, Europe PMC, and DOAJ, resolves any DOI, arXiv ID, PubMed ID, or URL directly inside the app, organizes literature by method, and connects ML datasets.",
   keywords: [
     "PaperBuckets",
-    "academic research search",
-    "research paper discovery",
-    "sub-approach categorization",
-    "open access PDF reader",
+    "research paper search",
+    "fetch paper by DOI",
+    "arXiv PDF reader",
+    "OpenAlex search",
+    "Europe PMC",
+    "DOAJ",
     "machine learning datasets",
-    "scientific literature workspace",
   ],
   authors: [{ name: "PaperBuckets" }],
   robots: {
@@ -45,9 +46,9 @@ export const metadata: Metadata = {
   },
   alternates: { canonical: "/" },
   openGraph: {
-    title: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
+    title: "PaperBuckets — Research Paper Search, Direct Fetch & Approach Buckets",
     description:
-      "Search any academic or engineering field across open indices, segregate literature into sub-approaches, explore real datasets, and read papers clearly in one workspace.",
+      "Search 6 open academic APIs, fetch any paper by DOI/arXiv/PubMed/URL directly in-app, read open-access PDFs, and browse 5 real ML dataset repositories.",
     url: siteUrl,
     siteName: "PaperBuckets",
     locale: "en_US",
@@ -55,9 +56,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "PaperBuckets — Deep-Research Discovery & Sub-Approach Segregation",
+    title: "PaperBuckets — Research Paper Search, Direct Fetch & Approach Buckets",
     description:
-      "Free multi-source academic paper discovery, dynamic approach buckets, and real ML dataset exploration.",
+      "Free multi-source academic paper search, direct DOI/arXiv/URL fetcher, open-access PDF reader, and dataset discovery.",
   },
 };
 
@@ -71,16 +72,15 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         />
         {/*
-          GOOGLE SEARCH CONSOLE VERIFICATION
-          Set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION in your environment with the token from
-          Google Search Console to emit the verification meta tag automatically.
+          Google Search Console verification:
+          Set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION in your environment with a real token.
         */}
         {hasRealGsc && <meta name="google-site-verification" content={gscToken} />}
       </head>
-      <body className="paper-grain min-h-screen bg-paper text-ink antialiased selection:bg-vermilion selection:text-white">
+      <body className="min-h-screen bg-white text-ink antialiased selection:bg-vermilion selection:text-white">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

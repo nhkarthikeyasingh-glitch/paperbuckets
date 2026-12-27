@@ -58,8 +58,8 @@ export default function PaperCardEditorial({
 
   return (
     <article
-      className="group relative border-b border-rule bg-plate p-5 transition-colors hover:bg-[#fdfcf9] sm:p-6"
-      style={{ borderLeft: `3px solid ${paper.categoryColor || "#555852"}` }}
+      className="group relative border-b border-rule bg-plate p-5 transition-colors hover:bg-[#FAFAFA] sm:p-6"
+      style={{ borderLeft: `3px solid ${paper.categoryColor || "#52525B"}` }}
     >
       {/* Meta Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">

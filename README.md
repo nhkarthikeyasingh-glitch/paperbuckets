@@ -2,7 +2,7 @@
 
 **Free deep-research discovery, dynamic approach segregation, and dataset exploration workspace.**
 
-PaperBuckets pairs an editorial scientific reading interface (*archival monograph × precision optical instrument*) with live federated academic APIs, SSRF-safe page inspection, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
+PaperBuckets pairs a Swiss-inspired precision research interface (*pure white surface, sharp hairline rules, Swiss Red accent, grotesque typography*) with live federated academic APIs, direct DOI/arXiv/PMID/OpenAlex/URL paper fetching, an SSRF-safe open-access PDF proxy, grounded 14-section paper summaries, citation export, side-by-side comparison, collections, reading notes, and real ML dataset discovery.
 
 ---
 
@@ -10,13 +10,18 @@ PaperBuckets pairs an editorial scientific reading interface (*archival monograp
 
 | Route | Purpose |
 | :--- | :--- |
-| `/` | Editorial landing page with interactive **Approach Segregation Constellation** (`<canvas>`), scroll-driven GSAP + Lenis choreography, live search bar, and source archive index. |
-| `/research` | Full research discovery workspace: OpenAlex + arXiv + Semantic Scholar + Crossref (+ optional Tavily/Brave) in parallel, live provider statuses, deduplication counts, dynamic multi-bucket segregation, publication timeline SVG chart, filters (source, author, year, open access), sorting, Load More, batch BibTeX export, and Google Scholar external launcher. |
-| `/papers/[id]` | Shareable paper detail folio: complete metadata, affiliations, embedded open-access PDF viewer, cached 14-section summary, citation exporter (BibTeX, APA 7th, IEEE, MLA 9th, RIS), related literature, linked datasets, collection assignment, and private reading notes. |
+| `/` | Swiss live fetch desk: dual-mode bar (**Search by topic** across 6 academic APIs inline, or **Fetch by DOI / arXiv / PMID / OpenAlex / URL** via `POST /api/paper/fetch`), connected API index, approach segregation preview, reading modes, dataset archives, and direct in-app reader/summary modals. |
+| `/research` | Full research discovery workspace: **OpenAlex**, **arXiv**, **Crossref**, **Semantic Scholar**, **Europe PMC**, and **DOAJ** (+ optional Tavily/Brave) in parallel, live provider statuses, deduplication counts, dynamic multi-bucket segregation, publication timeline SVG chart, filters (source, author, year, open access), sorting, Load More, batch BibTeX export, and Google Scholar external launcher. |
+| `/papers/[id]` | Shareable paper detail folio: complete metadata, affiliations, embedded open-access PDF viewer via `/api/paper/pdf`, cached 14-section summary, citation exporter (BibTeX, APA 7th, IEEE, MLA 9th, RIS), related literature, linked datasets, collection assignment, and private reading notes. |
 | `/datasets` | Dedicated dataset discovery across **Hugging Face**, **OpenML**, **Zenodo**, **Figshare**, and **Harvard Dataverse**, with verified metadata separated cleanly from heuristic ML suitability guidance. |
 | `/library` | Private authenticated workspace (`noindex`): Saved Papers, Saved Datasets, custom Collections, Reading Notes, and Search History. |
 | `/about` | Methodology, why official APIs are used instead of blind scraping, grounded summary policy, and security design. |
-| `/settings` | Live API/provider health summary (`/api/health`), server env status, account controls, and JSON workspace export. |
+| `/settings` | Live API/provider health summary (`/api/health` — 13 providers), server env status, account controls, and JSON workspace export. |
+
+### Direct Paper Fetch & PDF Proxy APIs
+
+- `POST /api/paper/fetch` — Accepts any DOI, arXiv ID/URL, PubMed ID, OpenAlex ID/URL, or public HTTP(S) paper URL. Resolves via **OpenAlex**, **Crossref**, **arXiv**, **Europe PMC**, **Semantic Scholar**, **Unpaywall** (DOI-to-PDF), or SSRF-safe page inspection, persists the paper to SQLite, and returns it ready for `/papers/[id]` or inline reading.
+- `GET /api/paper/pdf?url=...&download=1` — SSRF-safe open-access PDF stream proxy (blocks private/loopback/link-local/CGNAT IPs, non-HTTP(S) protocols, >4 redirects, >10s timeouts, >25 MB payloads, and non-PDF content types).
 
 ---
 
@@ -32,8 +37,8 @@ PaperBuckets pairs an editorial scientific reading interface (*archival monograp
 ## Tech Stack
 
 - **Framework:** Next.js 15 (App Router), React 18, TypeScript, Tailwind CSS
-- **Typography:** `Instrument Serif` (display), `Plus Jakarta Sans` (reading/UI), `IBM Plex Mono` (metadata/tabular indices) via `next/font/google`
-- **Motion:** `gsap` + `ScrollTrigger`, `framer-motion`, `lenis` (landing page only), custom HTML5 `<canvas>` constellation & bespoke SVG diagrams/timeline — honoring `prefers-reduced-motion`
+- **Typography:** `Plus Jakarta Sans` (display & UI/reading), `IBM Plex Mono` (DOIs, IDs, tabular indices) loaded via Google Fonts `<link>` in `src/app/layout.tsx`
+- **Motion:** `gsap` + `ScrollTrigger`, `framer-motion`, bespoke SVG publication timeline — honoring `prefers-reduced-motion`
 - **Database:** Built-in WAL-mode `node:sqlite` (`paperbuckets.db`) for zero-config local execution; `prisma/schema.prisma` included for PostgreSQL (Neon / Supabase) deployment
 - **Validation & Security:** `zod`, `bcryptjs` hashing for passwords and 6-digit OTPs, HTTP-only cookies, OTP attempt cap (5) & 60s resend cooldown
 
@@ -61,7 +66,7 @@ npm start
 
 ## Environment Variables (`.env.example`)
 
-All four core academic APIs and all five dataset APIs work **without** API keys. Optional keys unlock enhanced features:
+All six core academic APIs, Unpaywall, and all five dataset APIs work **without** API keys. Optional keys unlock enhanced features:
 
 - `RESEND_API_KEY` + `EMAIL_FROM` — Real inbox delivery for signup OTPs and password resets. *(Local development prints the OTP only to the server console and never exposes OTPs in production.)*
 - `GEMINI_API_KEY` or `GROQ_API_KEY` — Optional AI clustering and richer 14-section summaries (falls back cleanly to free heuristic clustering and grounded extractive summaries).

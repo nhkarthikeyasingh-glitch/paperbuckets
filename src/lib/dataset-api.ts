@@ -4,13 +4,13 @@ const DATASET_TIMEOUT_MS = 6500;
 
 // Muted editorial ink pigments (zero neon!)
 const EDITORIAL_PIGMENTS = [
-  "#C44323", // vermilion
-  "#1B5E52", // mineral teal
-  "#274C77", // cobalt slate
+  "#E4002B", // vermilion
+  "#15803D", // mineral teal
+  "#002FA7", // cobalt slate
   "#A46C18", // ochre
   "#6B3A5B", // plum umber
   "#4E6230", // moss olive
-  "#555852", // graphite
+  "#52525B", // graphite
 ];
 
 function stripHtml(input: string | null | undefined): string {
@@ -257,7 +257,7 @@ async function fetchHuggingFace(query: string): Promise<DatasetProviderResult> {
           mlSuitability: meta.suitability,
           category: `${meta.mlTask} · ${meta.dataType}`,
           categoryId: "",
-          categoryColor: "#555852",
+          categoryColor: "#52525B",
         };
       });
 
@@ -343,7 +343,7 @@ async function fetchOpenML(query: string): Promise<DatasetProviderResult> {
         mlSuitability: { ...meta.suitability, isInferred: true },
         category: `${mlTask} · Tabular`,
         categoryId: "",
-        categoryColor: "#555852",
+        categoryColor: "#52525B",
       };
     });
 
@@ -432,7 +432,7 @@ async function fetchZenodo(query: string): Promise<DatasetProviderResult> {
         mlSuitability: meta.suitability,
         category: `${meta.mlTask} · ${meta.dataType}`,
         categoryId: "",
-        categoryColor: "#555852",
+        categoryColor: "#52525B",
       };
     });
 
@@ -507,7 +507,7 @@ async function fetchFigshare(query: string): Promise<DatasetProviderResult> {
           mlSuitability: meta.suitability,
           category: `${meta.mlTask} · ${meta.dataType}`,
           categoryId: "",
-          categoryColor: "#555852",
+          categoryColor: "#52525B",
         };
       });
 
@@ -582,7 +582,7 @@ async function fetchDataverse(query: string): Promise<DatasetProviderResult> {
           mlSuitability: meta.suitability,
           category: `${meta.mlTask} · ${meta.dataType}`,
           categoryId: "",
-          categoryColor: "#555852",
+          categoryColor: "#52525B",
         };
       });
 

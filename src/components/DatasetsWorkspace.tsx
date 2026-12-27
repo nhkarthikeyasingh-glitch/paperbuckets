@@ -105,7 +105,7 @@ export default function DatasetsWorkspace() {
   return (
     <div className="bg-paper text-ink">
       {/* Masthead */}
-      <section className="border-b border-ink bg-[#ede8dd]/75">
+      <section className="border-b border-ink bg-[#F7F7F8]">
         <div className="mx-auto max-w-editorial px-4 py-10 sm:px-6 lg:px-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
@@ -178,7 +178,7 @@ export default function DatasetsWorkspace() {
                   className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] ${
                     ps.status === "ok"
                       ? "border-teal/40 bg-teal-soft text-teal"
-                      : "border-ochre/40 bg-[#f6efe2] text-ochre"
+                      : "border-ochre/40 bg-[#FFFBEB] text-ochre"
                   }`}
                 >
                   {ps.status === "ok" ? (
@@ -324,7 +324,7 @@ export default function DatasetsWorkspace() {
                   return (
                     <article
                       key={ds.id}
-                      className="flex flex-col justify-between border-b border-r border-rule bg-plate p-6 transition-colors hover:bg-[#fdfcf9]"
+                      className="flex flex-col justify-between border-b border-r border-rule bg-plate p-6 transition-colors hover:bg-[#FAFAFA]"
                     >
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2">

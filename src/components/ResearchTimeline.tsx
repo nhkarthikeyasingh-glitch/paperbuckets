@@ -31,7 +31,7 @@ export default function ResearchTimeline({
     <div className="border border-rule bg-plate p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="meta-label text-ink-muted">FIG. 02 · Publication Timeline</span>
+          <span className="meta-label text-ink-muted">Publication Timeline</span>
           <p className="mt-0.5 text-xs text-ink-muted">
             Click a bar to filter by year ({points[0].year}–{points[points.length - 1].year}).
           </p>
@@ -68,7 +68,7 @@ export default function ResearchTimeline({
           y1={h - padBottom}
           x2={w - padX}
           y2={h - padBottom}
-          stroke="#141615"
+          stroke="#0A0A0A"
           strokeWidth="1"
         />
 
@@ -94,7 +94,7 @@ export default function ResearchTimeline({
                 y={y}
                 width={barW}
                 height={barH}
-                fill={isActive ? "#C44323" : isHov ? "#1B5E52" : "#141615"}
+                fill={isActive ? "#E4002B" : isHov ? "#15803D" : "#0A0A0A"}
                 fillOpacity={isActive || isHov ? 1 : 0.78}
               />
               {showLabel && (
@@ -104,7 +104,7 @@ export default function ResearchTimeline({
                   textAnchor="middle"
                   fontSize="10"
                   fontFamily="IBM Plex Mono, monospace"
-                  fill="#52554f"
+                  fill="#52525B"
                 >
                   {pt.year}
                 </text>

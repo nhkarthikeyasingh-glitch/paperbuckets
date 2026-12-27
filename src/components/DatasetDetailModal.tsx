@@ -25,7 +25,7 @@ export default function DatasetDetailModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111312]/70 p-3 backdrop-blur-[2px] sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]/70 p-3 backdrop-blur-[2px] sm:p-5"
           onClick={onClose}
         >
           <motion.div
@@ -119,7 +119,7 @@ export default function DatasetDetailModal({
               </div>
 
               {dataset.authNote && (
-                <div className="flex items-start gap-2 border border-ochre/60 bg-[#f6efe2] p-3 text-xs text-[#69440d]">
+                <div className="flex items-start gap-2 border border-ochre/60 bg-[#FFFBEB] p-3 text-xs text-[#69440d]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{dataset.authNote}</span>
                 </div>

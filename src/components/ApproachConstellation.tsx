@@ -15,9 +15,9 @@ const PRESETS: ClusterPreset[] = [
     label: "Object Detection",
     query: "object detection",
     buckets: [
-      { name: "YOLO / 1-Stage", color: "#C44323", x: 0.28, y: 0.30 },
-      { name: "CNN / 2-Stage", color: "#1B5E52", x: 0.72, y: 0.30 },
-      { name: "Transformers", color: "#274C77", x: 0.30, y: 0.72 },
+      { name: "YOLO / 1-Stage", color: "#E4002B", x: 0.28, y: 0.30 },
+      { name: "CNN / 2-Stage", color: "#15803D", x: 0.72, y: 0.30 },
+      { name: "Transformers", color: "#002FA7", x: 0.30, y: 0.72 },
       { name: "Hybrid Fusion", color: "#A46C18", x: 0.72, y: 0.70 },
     ],
   },
@@ -26,8 +26,8 @@ const PRESETS: ClusterPreset[] = [
     label: "Battery Cooling",
     query: "battery cooling",
     buckets: [
-      { name: "Liquid Plates", color: "#274C77", x: 0.26, y: 0.32 },
-      { name: "PCM Buffers", color: "#C44323", x: 0.72, y: 0.28 },
+      { name: "Liquid Plates", color: "#002FA7", x: 0.26, y: 0.32 },
+      { name: "PCM Buffers", color: "#E4002B", x: 0.72, y: 0.28 },
       { name: "Air / Passive", color: "#4E6230", x: 0.30, y: 0.72 },
       { name: "Heat Pipes", color: "#A46C18", x: 0.72, y: 0.72 },
     ],
@@ -38,9 +38,9 @@ const PRESETS: ClusterPreset[] = [
     query: "solar car",
     buckets: [
       { name: "PV & MPPT", color: "#A46C18", x: 0.26, y: 0.30 },
-      { name: "Powertrain", color: "#C44323", x: 0.74, y: 0.30 },
-      { name: "Aerodynamics", color: "#1B5E52", x: 0.30, y: 0.72 },
-      { name: "Battery TMS", color: "#274C77", x: 0.72, y: 0.72 },
+      { name: "Powertrain", color: "#E4002B", x: 0.74, y: 0.30 },
+      { name: "Aerodynamics", color: "#15803D", x: 0.30, y: 0.72 },
+      { name: "Battery TMS", color: "#002FA7", x: 0.72, y: 0.72 },
     ],
   },
 ];
@@ -188,7 +188,7 @@ export default function ApproachConstellation({
 
         // Subtle label
         ctx.font = '500 10px "IBM Plex Mono", ui-monospace, monospace';
-        ctx.fillStyle = "#141615";
+        ctx.fillStyle = "#0A0A0A";
         ctx.textAlign = "center";
         ctx.fillText(
           `0${bi + 1} · ${b.name.toUpperCase()}`,
@@ -263,7 +263,7 @@ export default function ApproachConstellation({
         ctx.arc(px, py, p.radius, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.strokeStyle = "#f6f3ec";
+        ctx.strokeStyle = "#FFFFFF";
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -317,7 +317,7 @@ export default function ApproachConstellation({
           className="h-full w-full block"
           aria-label={`Interactive visualization of research papers clustered into ${active.label} approaches`}
         />
-        <span className="meta-label pointer-events-none absolute bottom-3 left-3 border border-rule bg-[#f6f3ec]/95 px-2 py-1 text-[9px] text-ink-muted">
+        <span className="meta-label pointer-events-none absolute bottom-3 left-3 border border-rule bg-[#FFFFFF]/95 px-2 py-1 text-[9px] text-ink-muted">
           Move cursor to perturb nodes
         </span>
       </div>

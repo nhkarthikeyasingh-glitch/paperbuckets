@@ -1,14 +1,14 @@
 import { PaperItem, SubApproachBucket, ResearchInsights, TimelinePoint } from "./types";
 
 const BUCKET_PALETTE = [
-  "#C44323", // vermilion
-  "#1B5E52", // mineral teal
-  "#274C77", // cobalt slate
-  "#A46C18", // ochre
-  "#6B3A5B", // plum umber
-  "#4E6230", // olive
+  "#E4002B", // Swiss red
+  "#0A0A0A", // Carbon black
+  "#002FA7", // Yves Klein cobalt
+  "#15803D", // Forest green
+  "#B45309", // Amber
+  "#52525B", // Zinc graphite
 ];
-const FALLBACK_COLOR = "#555852";
+const FALLBACK_COLOR = "#71717A";
 
 function slugify(text: string): string {
   return (

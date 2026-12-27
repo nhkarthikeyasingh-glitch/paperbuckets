@@ -3,88 +3,80 @@
 @tailwind utilities;
 
 :root {
-  --font-display: "Instrument Serif";
   --font-sans: "Plus Jakarta Sans";
   --font-mono: "IBM Plex Mono";
-  --bg: #f6f3ec;
-  --bg-alt: #ede8dd;
+  --bg: #ffffff;
+  --bg-alt: #f7f7f8;
   --surface: #ffffff;
-  --obsidian: #111312;
-  --obsidian-soft: #1b1e1c;
-  --obsidian-rule: #2d312e;
-  --ink: #141615;
-  --ink-muted: #52554f;
-  --border: #d8d1c4;
-  --border-strong: #141615;
-  --accent: #c44323;
-  --accent-hover: #a63419;
-  --accent-soft: #f5e1da;
-  --accent-2: #1b5e52;
-  --accent-2-soft: #dfeee9;
-  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --obsidian: #0a0a0a;
+  --obsidian-soft: #171717;
+  --ink: #0a0a0a;
+  --ink-muted: #52525b;
+  --border: #e4e4e7;
+  --border-strong: #0a0a0a;
+  --accent: #e4002b;
+  --accent-hover: #be0024;
+  --accent-soft: #fdecef;
+  --accent-2: #15803d;
+  --accent-2-soft: #ecfdf3;
+  --ease-swiss: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
   background-color: var(--bg);
   color: var(--ink);
-  scroll-behavior: auto;
   overflow-x: clip;
 }
 
 body {
   background-color: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
-/* Subtle tactile paper grain overlay (pure CSS, zero network cost) */
-.paper-grain::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.028;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* Typographic craft */
+/* Pure Swiss grotesque typography scale */
 .font-display {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .display-hero {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: clamp(3.15rem, 6.8vw, 6.5rem);
-  line-height: 0.94;
-  letter-spacing: -0.025em;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(2.8rem, 6.2vw, 5.75rem);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
 .display-chapter {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: clamp(2.3rem, 4.4vw, 4.1rem);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(1.9rem, 3.6vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
 .display-sub {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: clamp(1.65rem, 2.5vw, 2.35rem);
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
+/* Utility label strictly for real metadata headings / indices */
 .meta-label {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -97,26 +89,18 @@ body {
   text-wrap: pretty;
 }
 
-/* Hairline architectural grid utilities */
-.rule-b {
-  border-bottom: 1px solid var(--border);
-}
+/* Crisp hairline rule utilities */
+.rule-b { border-bottom: 1px solid var(--border); }
+.rule-t { border-top: 1px solid var(--border); }
+.rule-box { border: 1px solid var(--border); }
 
-.rule-t {
-  border-top: 1px solid var(--border);
-}
-
-.rule-box {
-  border: 1px solid var(--border);
-}
-
+/* Swiss link underline sweep */
 .link-ink {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
 }
-
 .link-ink::after {
   content: "";
   position: absolute;
@@ -127,22 +111,20 @@ body {
   background-color: currentColor;
   transform: scaleX(0);
   transform-origin: right;
-  transition: transform 0.35s var(--ease-editorial);
+  transition: transform 0.28s var(--ease-swiss);
 }
-
 .link-ink:hover::after,
 .link-ink:focus-visible::after {
   transform: scaleX(1);
   transform-origin: left;
 }
 
-/* Tactical editorial button wipe */
+/* Crisp Swiss Red ink wipe button */
 .btn-wipe {
   position: relative;
   overflow: hidden;
   isolation: isolate;
 }
-
 .btn-wipe::before {
   content: "";
   position: absolute;
@@ -150,59 +132,33 @@ body {
   z-index: -1;
   background: var(--accent);
   transform: translateY(101%);
-  transition: transform 0.35s var(--ease-editorial);
+  transition: transform 0.28s var(--ease-swiss);
 }
-
 .btn-wipe:hover::before,
 .btn-wipe:focus-visible::before {
   transform: translateY(0);
 }
 
-/* Focus rings */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Marquee animation for indexed sources */
-@keyframes pb-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.pb-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: pb-marquee 38s linear infinite;
-}
-
-.pb-marquee-wrap:hover .pb-marquee-track {
-  animation-play-state: paused;
-}
-
-/* Subtle custom scrollbars */
+/* Scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-  background: var(--bg-alt);
+  background: #f7f7f8;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #bdb5a6;
+  background: #c4c4cc;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #8f8778;
+  background: #71717a;
 }
 
-/* Thin horizontal scrollbar for bucket tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -212,9 +168,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pb-marquee-track {
-    animation: none;
-  }
   *,
   *::before,
   *::after {

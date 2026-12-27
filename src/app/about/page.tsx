@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="bg-paper text-ink">
-      <section className="border-b border-ink bg-[#ede8dd]/75">
+      <section className="border-b border-ink bg-[#F7F7F8]">
         <div className="mx-auto max-w-editorial px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
           <span className="meta-label text-vermilion">Methodology &amp; Transparency</span>
           <h1 className="display-hero mt-3 max-w-4xl">
